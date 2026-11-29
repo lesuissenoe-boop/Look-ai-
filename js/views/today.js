@@ -197,7 +197,9 @@
     }
     if (w.kind === 'cardio') {
       const it = D.cardioIntensities.find((x) => x.id === w.intensity);
-      return [w.cardioType, w.distanceKm ? fmt.num(w.distanceKm, 1) + ' km' : '', it ? it.label : ''].filter(Boolean).join(' · ');
+      const pc = L.pace(w.duration, w.distanceKm);
+      const z = L.zoneOf(w.hr, LA.store.state.profile.age);
+      return [w.cardioType, w.distanceKm ? fmt.num(w.distanceKm, 1) + ' km' : '', pc ? pc + ' /km' : '', it ? it.label : '', w.hr ? 'FC ' + w.hr + (z ? ' (Z' + z + ')' : '') : ''].filter(Boolean).join(' · ');
     }
     return w.notes || (KIND[w.kind] || KIND.muscu).label;
   }

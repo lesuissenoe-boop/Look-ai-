@@ -100,6 +100,17 @@
       '<div class="advice advice-' + adv.level + '"><b aria-hidden="true">' + icon + '</b><div><strong>' + esc(en.goal.label) + (adv.trend ? ' · tendance ' + (adv.trend.perWeek > 0 ? '+' : '') + fmt.num(adv.trend.perWeek, 2) + ' kg/sem.' : '') + '</strong><span>' + esc(adv.text) + '</span></div></div>';
   }
 
+  function cardioCard(st) {
+    const hz = L.hrZones(st.profile.age);
+    if (!hz) return '';
+    const use = ['Échauffement, récupération active', '2 séances de 30 à 40 min / semaine : cœur, récupération, cerveau', 'Footing soutenu', 'Fractionné court', 'Sprints très courts'];
+    return '<section class="card"><div class="card-head"><h2>❤️ Zones cardio</h2><span class="card-meta">FC max ≈ ' + hz.max + '</span></div>' +
+      '<p class="hint">Estimation selon ton âge (formule de Tanaka). Une montre ou une ceinture cardio donne la mesure ; sans capteur, la zone 2 correspond à un effort où tu peux encore parler en phrases complètes.</p>' +
+      '<div class="table-wrap"><table><thead><tr><th>Zone</th><th>BPM</th><th>Usage</th></tr></thead><tbody>' +
+      hz.zones.map((z, i) => '<tr' + (z.z === 2 ? ' class="hl"' : '') + '><td><strong>Z' + z.z + '</strong> ' + esc(z.label) + '</td><td>' + z.lo + '–' + z.hi + '</td><td>' + esc(use[i]) + '</td></tr>').join('') +
+      '</tbody></table></div></section>';
+  }
+
   function guide(st) {
     const w = L.latestWeight(st, L.dateKey());
     const prot = w ? Math.round(w * 1.6) + ' à ' + Math.round(w * 2.2) + ' g par jour pour ' + fmt.num(w, 1) + ' kg' : 'renseigne ton poids pour un calcul personnalisé';
@@ -114,6 +125,7 @@
       '<details><summary>Aliments à privilégier</summary><div class="table-wrap"><table><tbody>' + D.keyFoods.map((f) => '<tr><td><strong>' + esc(f[0]) + '</strong></td><td>' + esc(f[1]) + '</td></tr>').join('') + '</tbody></table></div>' +
       '<p class="hint">Zinc, magnésium, vitamine D, oméga-3, iode et choline : surtout utiles pour corriger une carence. En prendre plus que nécessaire n’augmente pas la testostérone.</p></details></section>' +
 
+      cardioCard(st) +
       '<section class="card"><div class="card-head"><h2>💊 Compléments</h2></div><div class="table-wrap"><table><tbody>' +
       D.supplementGuide.map((s) => '<tr><td><strong>' + esc(s[0]) + '</strong></td><td>' + esc(s[1]) + '</td><td><span class="verdict v-' + (s[2] === 'oui' ? 'yes' : s[2] === 'non' ? 'no' : 'maybe') + '">' + (s[2] === 'oui' ? '✓ oui' : s[2] === 'non' ? '✕ non' : '~ ' + esc(s[2])) + '</span></td></tr>').join('') +
       '</tbody></table></div></section>' +

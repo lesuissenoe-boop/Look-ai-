@@ -657,7 +657,30 @@
     return { todo, done };
   }
 
+  /* ---------- Cardio : zones de fréquence cardiaque, allure ---------- */
+  function hrZones(age) {
+    if (!isNum(age) || age <= 0) return null;
+    const max = Math.round(208 - 0.7 * age); // formule de Tanaka
+    const def = [[1, 0.5, 0.6, 'Récupération'], [2, 0.6, 0.7, 'Endurance fondamentale'], [3, 0.7, 0.8, 'Tempo'], [4, 0.8, 0.9, 'Seuil'], [5, 0.9, 1, 'Maximal']];
+    return { max, zones: def.map(([z, a, b, label]) => ({ z, lo: Math.round(max * a), hi: Math.round(max * b), label })) };
+  }
+
+  function zoneOf(hr, age) {
+    const hz = hrZones(age);
+    if (!hz || !isNum(hr) || hr <= 0) return null;
+    if (hr < hz.zones[0].lo) return 0;
+    const z = hz.zones.find((x) => hr < x.hi) || hz.zones[4];
+    return z.z;
+  }
+
+  function pace(minutes, km) {
+    if (!(minutes > 0) || !(km > 0)) return null;
+    const s = Math.round((minutes * 60) / km);
+    return Math.floor(s / 60) + ':' + pad(s % 60);
+  }
+
   return {
+    hrZones, zoneOf, pace,
     energyNeeds, weightTrend, nutritionAdvice, proteinIdeas, dailyCoach,
     clone, clamp01, avg, sum, isNum,
     dateKey, parseKey, addDays, diffDays, weekday, rangeKeys, timeToMin, circDiff,

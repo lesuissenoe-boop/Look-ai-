@@ -15,7 +15,17 @@
     let v = LA.ui.parseInput(el);
     if (typeof v === 'number' && v < 0) v = 0;
     LA.ui.setPath(S.draft, el.dataset.path, v);
+    if (S.kind === 'workout') {
+      const out = document.querySelector('.live-pace');
+      if (out) out.textContent = paceText(S.draft);
+    }
   });
+
+  function paceText(d) {
+    const p = L.pace(d.duration, d.distanceKm);
+    if (!p) return 'Indique la durée et la distance pour calculer ton allure.';
+    return 'Allure : ' + p + ' /km · ' + fmt.num((d.distanceKm / d.duration) * 60, 1) + ' km/h';
+  }
 
   function afterSave(msg) {
     LA.ui.closeSheet();
@@ -206,7 +216,10 @@
     const d = S.draft;
     const names = [...new Set(st.templates.map((t) => t.name).concat(st.weekPlan.filter((p) => p.type === 'muscu').map((p) => p.label)))];
     let h = '<div class="form">' +
-      '<div class="seg" role="group" aria-label="Type de séance">' + KINDS.map(([k, l]) => '<button type="button" data-action="w-kind" data-value="' + k + '" aria-pressed="' + (d.kind === k) + '">' + l + '</button>').join('') + '</div>' +
+      '<div class="seg seg-kinds" role="group" aria-label="Type de séance">' + KINDS.map(([k, l]) => {
+        const [icon, ...words] = l.split(' ');
+        return '<button type="button" data-action="w-kind" data-value="' + k + '" aria-pressed="' + (d.kind === k) + '"><span aria-hidden="true">' + icon + '</span><small>' + words.join(' ') + '</small></button>';
+      }).join('') + '</div>' +
       '<div class="grid2">' +
       '<label class="field"><span>Nom</span><input type="text" data-input="d" data-path="name" value="' + val(d.name) + '" placeholder="Push, Course…" list="w-names"><datalist id="w-names">' + names.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist></label>' +
       '<label class="field"><span>Heure</span><input type="time" data-input="d" data-path="time" value="' + val(d.time) + '"></label>' +
@@ -219,6 +232,10 @@
 
     if (d.kind === 'muscu') {
       const recent = recentNames();
+      h += '<div class="rest-bar' + (LA.timer.running ? ' running' : '') + '"><span class="rest-title">⏱ Repos</span>' +
+        '<div class="seg seg-sm" role="group" aria-label="Minuteur de repos">' + [[60, '1:00'], [90, '1:30'], [120, '2:00'], [180, '3:00']].map(([sec, l]) =>
+          '<button type="button" data-action="rest-start" data-sec="' + sec + '" aria-pressed="' + (LA.timer.running && LA.timer.total === sec) + '">' + l + '</button>').join('') +
+        '</div><span class="rest-left" aria-live="polite">' + LA.timer.label() + '</span></div>';
       h += '<div class="field"><span>Charger une séance</span><select data-change="w-load"><option value="">Choisir un modèle ou une séance passée…</option>' +
         st.templates.map((t, i) => opt('tpl:' + i, 'Modèle : ' + t.name, false)).join('') +
         recent.map((r) => opt('last:' + r.name, 'Dernière « ' + r.name + ' » (' + fmt.dateShort(r.key) + ')', false)).join('') +
@@ -232,8 +249,13 @@
         '<label class="field"><span>Activité</span><select data-input="d" data-path="cardioType">' + D.cardioTypes.map((t) => opt(t, t, t === d.cardioType)).join('') + '</select></label>' +
         '<label class="field"><span>Distance (km)</span><input type="number" inputmode="decimal" step="0.1" min="0" data-input="d" data-type="num" data-path="distanceKm" value="' + val(d.distanceKm) + '"></label>' +
         '</div>' +
-        '<div class="field"><span>Intensité</span><div class="seg" role="group">' + D.cardioIntensities.map((x) => '<button type="button" data-action="w-int" data-value="' + x.id + '" aria-pressed="' + (d.intensity === x.id) + '">' + esc(x.label) + '</button>').join('') + '</div></div>' +
-        '<label class="field"><span>Fréquence cardiaque moyenne <small class="muted">(optionnel)</small></span><input type="number" inputmode="numeric" min="0" data-input="d" data-type="int" data-path="hr" value="' + val(d.hr) + '"></label>';
+        '<div class="field"><span>Intensité</span><div class="seg" role="group">' + D.cardioIntensities.map((x) => '<button type="button" data-action="w-int" data-value="' + x.id + '" aria-pressed="' + (d.intensity === x.id) + '">' + esc(x.label.replace(/ \(.*\)| \/ HIIT/g, '')) + '</button>').join('') + '</div></div>' +
+        '<label class="field"><span>Fréquence cardiaque moyenne <small class="muted">(optionnel)</small></span><input type="number" inputmode="numeric" min="0" data-input="d" data-type="int" data-path="hr" value="' + val(d.hr) + '"></label>' +
+        '<p class="hint live-pace">' + esc(paceText(d)) + '</p>';
+      const hz = L.hrZones(st.profile.age);
+      if (hz) {
+        h += '<p class="hint">Pour toi : zone 2 = <strong>' + hz.zones[1].lo + '–' + hz.zones[1].hi + ' bpm</strong> (tu peux parler en phrases complètes) · fractionné = ' + hz.zones[3].lo + '+ bpm · FC max estimée ' + hz.max + '.</p>';
+      }
     }
     h += '<label class="field"><span>Notes</span><textarea rows="2" data-input="d" data-path="notes" placeholder="Sensations, douleurs, technique…">' + esc(d.notes) + '</textarea></label>' +
       '<div class="sheet-actions">' + (!S.isNew ? '<button type="button" class="btn btn-danger" data-action="w-del">Supprimer</button>' : '') +
@@ -241,7 +263,15 @@
     return h;
   }
 
-  on('click', 'w-kind', (el) => { if (!S) return; S.draft.kind = el.dataset.value; LA.ui.refreshSheet(); });
+  on('click', 'w-kind', (el) => {
+    if (!S) return;
+    const st = LA.store.state, d = S.draft;
+    d.kind = el.dataset.value;
+    // Un nom de séance de muscu (« Push »…) n'a pas de sens pour un cardio : on le vide
+    const muscuNames = st.templates.map((t) => t.name.toLowerCase()).concat(st.weekPlan.filter((p) => p.type === 'muscu').map((p) => (p.label || '').toLowerCase()));
+    if (d.kind !== 'muscu' && muscuNames.includes(String(d.name || '').toLowerCase())) d.name = '';
+    LA.ui.refreshSheet();
+  });
   on('click', 'w-int', (el) => { if (!S) return; S.draft.intensity = el.dataset.value; LA.ui.setPressedInGroup(el, el.dataset.value); });
 
   on('change', 'w-load', (el) => {

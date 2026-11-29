@@ -265,3 +265,16 @@ test('coach : rappel de sauvegarde après 7 jours de données', () => {
   st.meta.lastExport = L.addDays(SUNDAY, -3);
   assert.ok(!L.dailyCoach(st, SUNDAY, 10).todo.some((x) => x.id === 'backup'));
 });
+
+test('cardio : zones de fréquence cardiaque et allure', () => {
+  const hz = L.hrZones(19);
+  assert.equal(hz.max, 195); // 208 − 0,7 × 19
+  assert.deepEqual([hz.zones[1].lo, hz.zones[1].hi], [117, 137]);
+  assert.equal(L.zoneOf(125, 19), 2);
+  assert.equal(L.zoneOf(170, 19), 4);
+  assert.equal(L.zoneOf(90, 19), 0);
+  assert.equal(L.hrZones(null), null);
+  assert.equal(L.pace(30, 5), '6:00');
+  assert.equal(L.pace(25.5, 5), '5:06');
+  assert.equal(L.pace(30, 0), null);
+});
