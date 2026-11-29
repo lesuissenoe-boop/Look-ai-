@@ -94,6 +94,7 @@
       program: Object.assign({ start: null }, s.program),
       notes: Array.isArray(s.notes) ? s.notes.filter((n) => n && typeof n.text === 'string') : [],
       ui: Object.assign({ theme: 'auto' }, s.ui),
+      meta: Object.assign({ lastExport: null, badges: {} }, s.meta),
       days: {},
     };
     for (const [k, d] of Object.entries(s.days || {})) {
@@ -520,7 +521,144 @@
     return { text: n.text, mine: false };
   }
 
+  /* ---------- Énergie, macros et tendance du poids ---------- */
+  const fmtNum = (v, d) => Number(v).toLocaleString('fr-FR', { maximumFractionDigits: d || 0 });
+  const signed = (v, d) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtNum(Math.abs(v), d);
+  const hm = (min) => { min = ((Math.round(min) % 1440) + 1440) % 1440; return pad(Math.floor(min / 60)) + ':' + pad(min % 60); };
+
+  function energyNeeds(state, key) {
+    const p = state.profile, t = state.targets;
+    const w = latestWeight(state, key);
+    const missing = [];
+    if (!w) missing.push('poids');
+    if (!isNum(p.heightCm) || p.heightCm <= 0) missing.push('taille');
+    if (!isNum(p.age) || p.age <= 0) missing.push('âge');
+    const activity = D.activityLevels.find((a) => a.id === p.activity) || D.activityLevels[2];
+    const goal = D.goals.find((g) => g.id === p.goal) || D.goals[0];
+    let bmr = null, tdee = null, auto = null;
+    if (!missing.length) {
+      bmr = 10 * w + 6.25 * p.heightCm - 5 * p.age + (p.sex === 'f' ? -161 : 5); // Mifflin-St Jeor
+      tdee = bmr * activity.factor;
+      auto = Math.round((tdee * (1 + goal.kcalPct)) / 10) * 10;
+    }
+    const manual = t.kcal > 0 ? Math.round(t.kcal) : null;
+    const kcal = manual || auto;
+    const protein = proteinTarget(state, key);
+    let fat = null, carbs = null;
+    if (kcal) {
+      const fp = (t.fatPct > 0 ? t.fatPct : 30) / 100;
+      fat = Math.round((kcal * fp) / 9);
+      carbs = Math.max(0, Math.round((kcal - fat * 9 - (protein || 0) * 4) / 4));
+    }
+    return {
+      kcal, auto, manual: !!manual, bmr: bmr && Math.round(bmr), tdee: tdee && Math.round(tdee),
+      protein, fat, carbs, missing, activity, goal, weight: w,
+    };
+  }
+
+  // Pente de la droite de régression des pesées (kg / semaine)
+  function weightTrend(state, key, days) {
+    const keys = rangeKeys(key, days || 28);
+    const pts = [];
+    keys.forEach((k, i) => {
+      const d = state.days[k];
+      const w = d && d.body && d.body.weight;
+      if (isNum(w) && w > 0) pts.push([i, w]);
+    });
+    if (pts.length < 4 || pts[pts.length - 1][0] - pts[0][0] < 10) return null;
+    const mx = avg(pts.map((x) => x[0])), my = avg(pts.map((x) => x[1]));
+    let num = 0, den = 0;
+    pts.forEach(([x, y]) => { num += (x - mx) * (y - my); den += (x - mx) * (x - mx); });
+    const slope = den ? num / den : 0;
+    return {
+      perWeek: Math.round(slope * 7 * 100) / 100,
+      n: pts.length,
+      current: Math.round((my + slope * (pts[pts.length - 1][0] - mx)) * 10) / 10,
+      spanDays: pts[pts.length - 1][0] - pts[0][0],
+    };
+  }
+
+  function nutritionAdvice(state, key) {
+    const goal = D.goals.find((g) => g.id === state.profile.goal) || D.goals[0];
+    const tr = weightTrend(state, key, 28);
+    if (!tr) return { trend: null, goal, level: 'info', delta: 0, text: 'Pèse-toi 2 à 3 fois par semaine pendant 2 semaines pour obtenir un conseil calorique personnalisé.' };
+    const [lo, hi] = goal.rate;
+    const r = tr.perWeek;
+    const rate = signed(r, 2) + ' kg/semaine';
+    if (r < lo) return { trend: tr, goal, level: 'up', delta: 150, text: 'Ton poids évolue de ' + rate + ', sous l’objectif (' + goal.rateLabel + '). Ajoute environ 150 kcal par jour.' };
+    if (r > hi) return { trend: tr, goal, level: 'down', delta: -150, text: 'Ton poids évolue de ' + rate + ', au-dessus de l’objectif (' + goal.rateLabel + '). Retire environ 150 kcal par jour.' };
+    return { trend: tr, goal, level: 'ok', delta: 0, text: 'Rythme idéal : ' + rate + ' (' + goal.rateLabel + '). Garde ces apports.' };
+  }
+
+  function proteinIdeas(rest) {
+    const c = D.foods.filter((f) => f.p >= 12).sort((a, b) => b.p - a.p);
+    const out = [];
+    let r = rest;
+    for (let i = 0; i < 2 && r > 8; i++) {
+      const f = c.find((x) => x.p <= r + 8 && !out.includes(x));
+      if (!f) break;
+      out.push(f); r -= f.p;
+    }
+    return out.map((f) => f.label).join(' + ');
+  }
+
+  /* ---------- Coach du jour : ce qu'il reste à faire ---------- */
+  function dailyCoach(state, key, hour) {
+    const day = state.days[key] || emptyDay();
+    const t = state.targets;
+    const tot = dayTotals(state, key, day);
+    const todo = [], done = [];
+    const add = (ok, item) => (ok ? done : todo).push(item);
+
+    add(tot.sleepH !== null, { id: 'sleep', section: 'sleep', icon: '😴', text: 'Note ta nuit (coucher, réveil, qualité)', label: 'Nuit' });
+    if (t.waterL > 0) {
+      const rest = Math.max(0, t.waterL - tot.waterL);
+      add(rest < 0.01, { id: 'water', section: 'water', icon: '💧', text: 'Bois encore ' + fmtNum(rest, 2) + ' L', label: 'Eau' });
+    }
+    if (t.meals > 0) add(tot.meals >= t.meals, { id: 'meals', section: 'nutrition', icon: '🍽️', text: 'Encore ' + (t.meals - tot.meals) + ' repas ou collation', label: 'Repas' });
+    const pt = proteinTarget(state, key);
+    if (pt) {
+      const rest = pt - tot.protein;
+      const idea = rest > 8 ? proteinIdeas(rest) : '';
+      add(rest <= 0, { id: 'protein', section: 'nutrition', icon: '🥩', text: 'Encore ' + rest + ' g de protéines' + (idea ? ' (ex. ' + idea + ')' : ''), label: 'Protéines' });
+    }
+    const en = energyNeeds(state, key);
+    if (en.kcal && tot.kcal > 0) {
+      const rest = en.kcal - tot.kcal;
+      add(rest <= 150, { id: 'kcal', section: 'nutrition', icon: '🔥', text: 'Encore ~' + fmtNum(Math.round(rest / 50) * 50) + ' kcal', label: 'Calories' });
+    }
+    const plan = state.weekPlan[weekday(key)] || {};
+    if (plan.type && plan.type !== 'repos') add(tot.workouts > 0, { id: 'workout', section: 'activity', icon: '🏋️', text: 'Séance prévue : ' + (plan.label || plan.type), label: 'Séance' });
+    if (t.steps > 0) {
+      const s = tot.steps || 0;
+      add(s >= t.steps, { id: 'steps', section: 'activity', icon: '👟', text: s ? 'Encore ' + fmtNum(t.steps - s) + ' pas' : 'Objectif ' + fmtNum(t.steps) + ' pas', label: 'Pas' });
+    }
+    const m = day.mind || {};
+    if (t.deepWork > 0) add((m.deepWork || 0) >= t.deepWork, { id: 'deep', section: 'mind', icon: '🧠', text: (t.deepWork - (m.deepWork || 0)) + ' min de concentration sans téléphone', label: 'Concentration' });
+    if (t.learning > 0) add((m.learning || 0) >= t.learning, { id: 'learn', section: 'mind', icon: '📐', text: (t.learning - (m.learning || 0)) + ' min d’apprentissage difficile', label: 'Apprentissage' });
+    if (t.reading > 0) add((m.reading || 0) >= t.reading, { id: 'read', section: 'mind', icon: '📖', text: (t.reading - (m.reading || 0)) + ' min de lecture', label: 'Lecture' });
+    const routine = (when, label) => {
+      const items = state.hygiene.filter((h) => (h.when || 'jour') === when);
+      if (!items.length) return;
+      const left = items.filter((h) => !(day.hygiene || {})[h.id]).length;
+      add(left === 0, { id: 'hyg-' + when, section: 'hygiene', icon: '🧴', text: label + ' : ' + left + ' soin' + (left > 1 ? 's' : '') + ' restant' + (left > 1 ? 's' : ''), label: label });
+    };
+    if (hour < 14) routine('matin', 'Routine du matin');
+    if (hour >= 18) routine('soir', 'Routine du soir');
+    const bed = timeToMin(t.bedtime);
+    if (hour >= 20 && bed !== null) todo.unshift({ id: 'bed', section: 'sleep', icon: '🌙', text: 'Écrans rangés à ' + hm(bed - 30) + ', au lit à ' + t.bedtime });
+
+    // Rappel de sauvegarde
+    const loggedDays = Object.keys(state.days).length;
+    const last = state.meta && state.meta.lastExport;
+    if (loggedDays >= 7 && (!last || diffDays(last, key) >= 14)) {
+      todo.push({ id: 'backup', view: 'settings', icon: '💾', text: last ? 'Dernière sauvegarde il y a ' + diffDays(last, key) + ' jours : exporte tes données' : 'Exporte une sauvegarde de tes données' });
+    }
+    return { todo, done };
+  }
+
   return {
+    energyNeeds, weightTrend, nutritionAdvice, proteinIdeas, dailyCoach,
     clone, clamp01, avg, sum, isNum,
     dateKey, parseKey, addDays, diffDays, weekday, rangeKeys, timeToMin, circDiff,
     emptyDay, normalizeDay, isDayEmpty, normalizeState,

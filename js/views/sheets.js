@@ -60,8 +60,8 @@
       '<label class="field"><span>Heure</span><input type="time" data-input="d" data-path="time" value="' + val(d.time) + '"></label>' +
       '</div>' +
       '<label class="field"><span>Ce que tu as mangé</span><textarea rows="2" data-input="d" data-path="desc" placeholder="Ex. : riz, poulet, brocolis, huile d’olive">' + esc(d.desc) + '</textarea></label>' +
-      '<div class="field"><span>Ajout rapide <small class="muted">(protéines estimées)</small></span><div class="chips scroll-x">' +
-      D.foods.map((f, i) => '<button type="button" class="chip chip-sm" data-action="meal-food" data-i="' + i + '">' + esc(f.label) + (f.p ? ' <small>≈' + f.p + ' g</small>' : '') + '</button>').join('') +
+      '<div class="field"><span>Ajout rapide <small class="muted">(protéines et calories estimées, fais défiler →)</small></span><div class="chips scroll-x">' +
+      D.foods.map((f, i) => '<button type="button" class="chip chip-sm" data-action="meal-food" data-i="' + i + '">' + esc(f.label) + ' <small>' + (f.p ? f.p + ' g · ' : '') + f.k + ' kcal</small></button>').join('') +
       '</div></div>' +
       '<div class="field"><span>Qualité du repas' + (!d.quality && sugg ? ' <small class="muted">· suggestion selon les étiquettes</small>' : '') + '</span>' +
       '<div class="rating rating-q" role="group" aria-label="Qualité du repas">' +
@@ -85,6 +85,7 @@
     const d = S.draft;
     d.desc = d.desc && d.desc.trim() ? d.desc.trim().replace(/[,\s]+$/, '') + ', ' + f.label : f.label;
     if (f.p) d.protein = Math.round((d.protein || 0) + f.p);
+    if (f.k) d.kcal = Math.round((d.kcal || 0) + f.k);
     if (f.tag && !d.tags.includes(f.tag)) d.tags.push(f.tag);
     if (f.p >= 10 && !d.tags.includes('proteines')) d.tags.push('proteines');
     LA.ui.refreshSheet();

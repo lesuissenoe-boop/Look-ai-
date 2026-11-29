@@ -199,3 +199,69 @@ test('démo : la progression est visible et le relâchement final est détecté'
   assert.ok(L.detectSlack(st, SUNDAY, 10).length > 0);
   assert.ok(L.personalRecords(st).length >= 5);
 });
+
+test('calories : Mifflin-St Jeor, objectif et macros', () => {
+  const st = freshState();
+  st.profile.heightCm = 180;
+  st.profile.age = 19;
+  st.profile.activity = 'actif';
+  st.profile.goal = 'recompo';
+  const en = L.energyNeeds(st, SUNDAY);
+  // 10×75 + 6,25×180 − 5×19 + 5 = 1785 ; × 1,55 = 2766,75
+  assert.equal(en.bmr, 1785);
+  assert.equal(en.tdee, 2767);
+  assert.equal(en.kcal, 2770);
+  assert.equal(en.protein, 135);
+  assert.equal(en.fat, Math.round((2770 * 0.3) / 9));
+  assert.equal(en.carbs, Math.round((2770 - en.fat * 9 - 135 * 4) / 4));
+  st.profile.goal = 'muscle';
+  assert.equal(L.energyNeeds(st, SUNDAY).kcal, 3040);
+  st.targets.kcal = 2500;
+  assert.equal(L.energyNeeds(st, SUNDAY).kcal, 2500);
+  assert.equal(L.energyNeeds(st, SUNDAY).manual, true);
+  st.profile.heightCm = null; st.targets.kcal = 0;
+  assert.deepEqual(L.energyNeeds(st, SUNDAY).missing, ['taille']);
+  assert.equal(L.energyNeeds(st, SUNDAY).kcal, null);
+});
+
+test('poids : tendance hebdomadaire et conseil calorique', () => {
+  const st = freshState();
+  assert.equal(L.weightTrend(st, SUNDAY), null);
+  assert.equal(L.nutritionAdvice(st, SUNDAY).level, 'info');
+  // +0,05 kg/jour = +0,35 kg/semaine
+  for (let i = 0; i < 28; i += 3) {
+    const k = L.addDays(SUNDAY, -27 + i);
+    st.days[k] = Object.assign(L.emptyDay(), { body: { weight: 70 + i * 0.05, waist: null } });
+  }
+  const tr = L.weightTrend(st, SUNDAY);
+  assert.equal(tr.perWeek, 0.35);
+  st.profile.goal = 'muscle';
+  assert.equal(L.nutritionAdvice(st, SUNDAY).level, 'ok');
+  st.profile.goal = 'recompo';
+  assert.equal(L.nutritionAdvice(st, SUNDAY).level, 'down');
+  st.profile.goal = 'seche';
+  assert.equal(L.nutritionAdvice(st, SUNDAY).level, 'down');
+});
+
+test('coach du jour : manques, faits et rappel du soir', () => {
+  const st = freshState();
+  let co = L.dailyCoach(st, MONDAY, 9);
+  const ids = co.todo.map((x) => x.id);
+  assert.ok(ids.includes('water') && ids.includes('protein') && ids.includes('workout') && ids.includes('hyg-matin'));
+  assert.ok(!ids.includes('bed'));
+  st.days[MONDAY] = perfectDay(st);
+  co = L.dailyCoach(st, MONDAY, 21);
+  assert.equal(co.todo[0].id, 'bed');
+  assert.ok(co.done.length >= 8);
+  assert.ok(!co.todo.some((x) => x.id === 'water' || x.id === 'protein'));
+  assert.ok(L.dailyCoach(st, SUNDAY, 10).todo.every((x) => x.id !== 'workout')); // repos
+  assert.equal(L.proteinIdeas(20), 'Thon (1 boîte)');
+});
+
+test('coach : rappel de sauvegarde après 7 jours de données', () => {
+  const st = freshState();
+  for (let i = 0; i < 8; i++) st.days[L.addDays(SUNDAY, -i)] = perfectDay(st);
+  assert.ok(L.dailyCoach(st, SUNDAY, 10).todo.some((x) => x.id === 'backup'));
+  st.meta.lastExport = L.addDays(SUNDAY, -3);
+  assert.ok(!L.dailyCoach(st, SUNDAY, 10).todo.some((x) => x.id === 'backup'));
+});

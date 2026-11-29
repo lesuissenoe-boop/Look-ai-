@@ -116,6 +116,11 @@
     const pt = L.proteinTarget(st, today);
     h += card('Protéines', 'Moyenne ' + avgTxt(cur.protein, (v) => Math.round(v) + ' g') + (pt ? ' · objectif ' + pt + ' g' : '') + per,
       bars('Protéines', g((x) => x.protein || null), { target: pt, targetLabel: pt ? 'Objectif ' + pt + ' g' : '', fmt: (v) => Math.round(v) + ' g' }));
+    if (T.some((x) => x && x.kcal > 0)) {
+      const en = L.energyNeeds(st, today);
+      h += card('Calories', 'Moyenne ' + avgTxt(L.avg(T.filter((x) => x && x.kcal > 0).map((x) => x.kcal)), (v) => fmt.num(Math.round(v)) + ' kcal') + (en.kcal ? ' · objectif ' + fmt.num(en.kcal) + ' kcal' : '') + per,
+        bars('Calories', g((x) => x.kcal || null), { target: en.kcal, targetLabel: en.kcal ? 'Objectif ' + fmt.num(en.kcal) : '', fmt: (v) => fmt.num(Math.round(v)) + ' kcal' }));
+    }
     h += card('Qualité des repas', 'Moyenne ' + avgTxt(cur.mealQuality, (v) => fmt.num(v, 1)) + '/5' + per,
       line('Qualité', g((x) => x.mealQuality), { yMin: 0, yMax: 5, ticks: [0, 1, 2, 3, 4, 5], fmt: (v) => fmt.num(v, 1) + '/5' }));
     h += card('Nombre de repas', 'Moyenne ' + avgTxt(cur.meals, (v) => fmt.num(v, 1)) + ' · objectif ' + t.meals + per,

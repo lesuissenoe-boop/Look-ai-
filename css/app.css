@@ -584,3 +584,38 @@ td { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Coach du jour ---------- */
+.coach-list { list-style: none; display: grid; gap: 6px; }
+.coach-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  border: 0; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 14px;
+}
+.ci-icon { flex: none; width: 22px; text-align: center; }
+.ci-text { flex: 1; min-width: 0; }
+.ci-go { flex: none; color: var(--text-2); font-size: 18px; }
+.coach-more { margin-top: 4px; }
+.coach-more summary { font-size: 13px; padding: 6px 0; }
+.done-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.done-chip { font-size: 12px; font-weight: 700; color: var(--good-text); background: rgba(10, 172, 35, 0.12); padding: 3px 9px; border-radius: 999px; }
+
+/* ---------- Nutrition ---------- */
+.kv-row { grid-template-columns: 1fr 1fr; }
+.kv-wide .meter { margin-top: 6px; height: 6px; }
+.sub-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sub-row .link-btn { font-size: 13px; padding: 4px 0; }
+.needs { margin-top: 4px; }
+.needs-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.needs-grid > div { display: grid; background: var(--surface-2); border-radius: 12px; padding: 8px; text-align: center; }
+.needs-grid span { font-size: 11px; color: var(--text-2); font-weight: 600; }
+.needs-grid strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.needs-grid small { font-size: 11px; color: var(--text-2); }
+.advice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); margin-bottom: 12px; }
+.advice b { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; color: #fff; background: var(--text-2); }
+.advice div { display: grid; gap: 2px; font-size: 14px; }
+.advice span { color: var(--text-2); font-size: 13px; }
+.advice-ok b { background: var(--good); }
+.advice-up b, .advice-down b { background: var(--warn); color: #0b0b0b; }
+@media (max-width: 380px) { .needs-grid { grid-template-columns: 1fr 1fr; } }
+.grid2 + .grid2 { margin-top: 12px; }
+.form .grid2 + .grid2 { margin-top: 0; }

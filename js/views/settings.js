@@ -19,8 +19,10 @@
     ['learning', 'Apprentissage (min / jour)', 5, '30 à 60 min'],
     ['reading', 'Lecture (min / jour)', 5, '20 à 30 min'],
     ['meditation', 'Respiration / méditation (min)', 5, '10 min'],
+    ['kcal', 'Calories / jour', 50, '0 = calcul automatique'],
+    ['fatPct', 'Lipides (% des calories)', 1, '25 à 35 %'],
   ];
-  const GOALS = [['muscle', 'Prise de muscle'], ['recompo', 'Recomposition'], ['seche', 'Perte de gras'], ['perf', 'Performance & santé']];
+  const GOALS = D.goals.map((g) => [g.id, g.label]);
   const WHEN = [['matin', 'Matin'], ['soir', 'Soir'], ['jour', 'Journée']];
 
   function listEditor(list, title, hint, withWhen) {
@@ -39,6 +41,18 @@
       '<button type="submit" class="btn btn-soft">Ajouter</button></form></details>';
   }
 
+  function needsBlock(st) {
+    const en = L.energyNeeds(st, L.dateKey());
+    if (!en.kcal) return '<p class="hint needs-missing">Renseigne ' + esc(en.missing.join(', ')) + ' pour calculer tes besoins en calories et en protéines.</p>';
+    return '<div class="needs"><div class="sub-label">Tes besoins estimés</div><div class="needs-grid">' +
+      '<div><span>Calories</span><strong>' + fmt.num(en.kcal) + '</strong><small>' + (en.manual ? 'fixé à la main' : en.goal.label.toLowerCase()) + '</small></div>' +
+      '<div><span>Protéines</span><strong>' + (en.protein || '–') + ' g</strong><small>' + fmt.num(st.targets.proteinPerKg, 1) + ' g/kg</small></div>' +
+      '<div><span>Lipides</span><strong>' + en.fat + ' g</strong><small>' + st.targets.fatPct + ' %</small></div>' +
+      '<div><span>Glucides</span><strong>' + en.carbs + ' g</strong><small>le reste</small></div></div>' +
+      (en.tdee ? '<p class="hint">Métabolisme de base ' + fmt.num(en.bmr) + ' kcal × activité ' + fmt.num(en.activity.factor, 3) + ' = dépense ' + fmt.num(en.tdee) + ' kcal' + (en.manual ? '' : ', ajustée pour l’objectif (' + (en.goal.kcalPct > 0 ? '+' : '') + Math.round(en.goal.kcalPct * 100) + ' %)') + '. Le dernier poids noté dans « Corps » est utilisé.</p>' : '') +
+      '</div>';
+  }
+
   function render(root) {
     const st = LA.store.state;
     const p = st.profile, t = st.targets;
@@ -54,8 +68,11 @@
       '<label class="field"><span>Âge</span><input type="number" inputmode="numeric" min="10" max="99" data-change="profile" data-key="age" data-type="int" value="' + esc(p.age === null ? '' : p.age) + '"></label>' +
       '<label class="field"><span>Taille (cm)</span><input type="number" inputmode="numeric" min="100" max="250" data-change="profile" data-key="heightCm" data-type="num" value="' + esc(p.heightCm === null ? '' : p.heightCm) + '"></label>' +
       '<label class="field"><span>Poids de référence (kg)</span><input type="number" inputmode="decimal" step="0.1" data-change="profile" data-key="weightKg" data-type="num" value="' + esc(p.weightKg === null ? '' : p.weightKg) + '"></label>' +
-      '</div><label class="field"><span>Objectif principal</span><select data-change="profile" data-key="goal">' + GOALS.map(([v, l]) => '<option value="' + v + '"' + (p.goal === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
-      '<p class="hint">Le dernier poids noté dans « Corps » remplace le poids de référence pour calculer tes protéines' + (L.proteinTarget(st, L.dateKey()) ? ' (objectif actuel : ' + L.proteinTarget(st, L.dateKey()) + ' g/jour)' : '') + '.</p></section>' +
+      '</div><div class="grid2">' +
+      '<label class="field"><span>Sexe</span><select data-change="profile" data-key="sex">' + [['h', 'Homme'], ['f', 'Femme']].map(([v, l]) => '<option value="' + v + '"' + (p.sex === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+      '<label class="field"><span>Objectif principal</span><select data-change="profile" data-key="goal">' + GOALS.map(([v, l]) => '<option value="' + v + '"' + (p.goal === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
+      '</div><label class="field"><span>Niveau d’activité</span><select data-change="profile" data-key="activity">' + D.activityLevels.map((a) => '<option value="' + a.id + '"' + (p.activity === a.id ? ' selected' : '') + '>' + esc(a.label) + '</option>').join('') + '</select></label>' +
+      needsBlock(st) + '</section>' +
 
       '<section class="card"><div class="card-head"><h2>🎯 Objectifs</h2></div><p class="hint">Mets 0 pour ignorer un critère dans le score.</p><div class="targets">' +
       TARGETS.map(([k, label, step, hint]) => '<label class="field target-field"><span>' + label + ' <small class="muted">' + hint + '</small></span>' +
@@ -92,7 +109,7 @@
         '<li>Une fois installée, l’app s’ouvre en plein écran et fonctionne hors connexion.</li></ul>') + '</section>' +
 
       '<section class="card"><div class="card-head"><h2>💾 Mes données</h2><span class="card-meta">' + fmt.plural(days, 'jour', 'jours') + ' · ' + size + ' Ko</span></div>' +
-      '<p class="hint">Tout est stocké uniquement sur cet appareil. Exporte une sauvegarde régulièrement (et avant de changer de téléphone).</p>' +
+      '<p class="hint">Tout est stocké uniquement sur cet appareil. Exporte une sauvegarde régulièrement (et avant de changer de téléphone).' + (st.meta.lastExport ? ' Dernière sauvegarde : ' + esc(fmt.dateMed(st.meta.lastExport)) + '.' : ' Aucune sauvegarde pour l’instant.') + '</p>' +
       '<div class="btn-col">' +
       '<button type="button" class="btn btn-soft btn-block" data-action="export">⬇️ Exporter une sauvegarde (.json)</button>' +
       '<label class="btn btn-soft btn-block file-like">⬆️ Importer une sauvegarde<input type="file" accept="application/json,.json" data-change="import"></label>' +
@@ -103,10 +120,21 @@
       '<p class="footer-note">Look AI · suivi personnel, pas un avis médical.</p>';
   }
 
+  function refreshNeeds() {
+    const box = document.querySelector('.view .needs, .view .needs-missing');
+    if (!box) return;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = needsBlock(LA.store.state);
+    const next = tmp.firstElementChild;
+    if (next && !next.classList.contains('needs')) next.classList.add('needs-missing');
+    box.replaceWith(next);
+  }
+
   on('change', 'profile', (el) => {
     const v = LA.ui.parseInput(el);
     LA.store.update((s) => { s.profile[el.dataset.key] = typeof v === 'string' ? v.trim() : v; });
     LA.ui.toast('Profil enregistré');
+    refreshNeeds();
   });
   on('change', 'target', (el) => {
     let v = LA.ui.parseInput(el);
@@ -114,6 +142,7 @@
     if (v === null || v === '') v = el.dataset.type === 'num' ? 0 : '';
     LA.store.update((s) => { s.targets[el.dataset.key] = v; });
     LA.ui.toast('Objectif enregistré');
+    refreshNeeds();
   });
   on('submit', 'li-add', (form) => {
     const list = form.dataset.list;
@@ -147,9 +176,10 @@
     LA.app.rerender({ keepScroll: true });
   });
   on('click', 'export', () => {
-    LA.store.flush();
+    LA.store.update((s) => { s.meta.lastExport = L.dateKey(); });
     LA.ui.download('look-ai-sauvegarde-' + L.dateKey() + '.json', JSON.stringify(LA.store.state, null, 1));
     LA.ui.toast('Sauvegarde exportée');
+    LA.app.rerender({ keepScroll: true });
   });
   on('change', 'import', (el) => {
     const file = el.files && el.files[0];

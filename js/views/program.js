@@ -86,6 +86,20 @@
       '<form class="inline-form" data-submit="tpl-add"><input type="text" name="name" placeholder="Nouveau modèle (ex. Épaules)" required maxlength="40"><button class="btn btn-soft" type="submit">Créer</button></form></section>';
   }
 
+  function nutritionPlan(st) {
+    const today = L.dateKey();
+    const en = L.energyNeeds(st, today);
+    if (!en.kcal) return '<p class="hint">Renseigne ' + esc(en.missing.join(', ')) + ' dans Réglages pour obtenir tes calories et macros personnalisées.</p>';
+    const adv = L.nutritionAdvice(st, today);
+    const icon = { ok: '✓', up: '▲', down: '▼', info: 'i' }[adv.level];
+    return '<div class="needs-grid">' +
+      '<div><span>Calories</span><strong>' + fmt.num(en.kcal) + '</strong><small>par jour</small></div>' +
+      '<div><span>Protéines</span><strong>' + en.protein + ' g</strong><small>' + Math.round(en.protein * 4 / en.kcal * 100) + ' %</small></div>' +
+      '<div><span>Lipides</span><strong>' + en.fat + ' g</strong><small>' + st.targets.fatPct + ' %</small></div>' +
+      '<div><span>Glucides</span><strong>' + en.carbs + ' g</strong><small>' + Math.round(en.carbs * 4 / en.kcal * 100) + ' %</small></div></div>' +
+      '<div class="advice advice-' + adv.level + '"><b aria-hidden="true">' + icon + '</b><div><strong>' + esc(en.goal.label) + (adv.trend ? ' · tendance ' + (adv.trend.perWeek > 0 ? '+' : '') + fmt.num(adv.trend.perWeek, 2) + ' kg/sem.' : '') + '</strong><span>' + esc(adv.text) + '</span></div></div>';
+  }
+
   function guide(st) {
     const w = L.latestWeight(st, L.dateKey());
     const prot = w ? Math.round(w * 1.6) + ' à ' + Math.round(w * 2.2) + ' g par jour pour ' + fmt.num(w, 1) + ' kg' : 'renseigne ton poids pour un calcul personnalisé';
@@ -95,7 +109,7 @@
       '<section class="card"><div class="card-head"><h2>🕗 Journée type</h2></div><ol class="timeline">' +
       D.idealDay.map((s) => '<li><span class="tl-time">' + esc(s.time) + '</span><div><strong>' + esc(s.title) + '</strong><span class="muted">' + esc(s.items.join(' · ')) + '</span></div></li>').join('') + '</ol></section>' +
 
-      '<section class="card"><div class="card-head"><h2>🥩 Repères nutrition</h2></div>' +
+      '<section class="card"><div class="card-head"><h2>🥩 Repères nutrition</h2></div>' + nutritionPlan(st) +
       '<ul class="checklist"><li><strong>Protéines :</strong> 1,6 à 2,2 g/kg, soit ' + esc(prot) + '</li><li><strong>Lipides :</strong> environ 25 à 35 % des calories</li><li><strong>Glucides :</strong> le reste de tes besoins énergétiques</li><li>Ne pas manger trop peu pour « rester sec »</li></ul>' +
       '<details><summary>Aliments à privilégier</summary><div class="table-wrap"><table><tbody>' + D.keyFoods.map((f) => '<tr><td><strong>' + esc(f[0]) + '</strong></td><td>' + esc(f[1]) + '</td></tr>').join('') + '</tbody></table></div>' +
       '<p class="hint">Zinc, magnésium, vitamine D, oméga-3, iode et choline : surtout utiles pour corriger une carence. En prendre plus que nécessaire n’augmente pas la testostérone.</p></details></section>' +

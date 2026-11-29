@@ -81,6 +81,23 @@
         '</section>';
     },
 
+    coach(c) {
+      if (!c.isToday) return '';
+      const co = L.dailyCoach(c.st, c.key, new Date().getHours());
+      const total = co.todo.filter((x) => x.label).length + co.done.length;
+      const item = (x) => '<li><button type="button" class="coach-item" ' + (x.view ? 'data-action="go" data-view="' + x.view + '"' : 'data-action="jump" data-target="sec-' + x.section + '"') + '>' +
+        '<span class="ci-icon" aria-hidden="true">' + x.icon + '</span><span class="ci-text">' + esc(x.text) + '</span><span class="ci-go" aria-hidden="true">›</span></button></li>';
+      const first = co.todo.slice(0, 4), rest = co.todo.slice(4);
+      let h = '<section class="card coach-card"><div class="card-head"><h2><span aria-hidden="true">🎯</span> À faire aujourd’hui</h2><span class="card-meta">' + co.done.length + '/' + total + ' atteints</span></div>';
+      if (!co.todo.length) h += '<p class="ok-line"><span aria-hidden="true">✓</span> Tout est fait. Journée parfaite, va dormir à l’heure.</p>';
+      else {
+        h += '<ul class="coach-list">' + first.map(item).join('') + '</ul>';
+        if (rest.length) h += '<details class="coach-more"><summary>' + rest.length + ' autre' + (rest.length > 1 ? 's' : '') + '</summary><ul class="coach-list">' + rest.map(item).join('') + '</ul></details>';
+      }
+      if (co.done.length) h += '<div class="done-chips">' + co.done.map((x) => '<span class="done-chip">✓ ' + esc(x.label) + '</span>').join('') + '</div>';
+      return h + '</section>';
+    },
+
     plan(c) {
       const p = c.plan;
       const k = KIND[p.type] || KIND.muscu;
@@ -114,12 +131,16 @@
     meals(c) {
       const tot = c.totals;
       const meals = (c.day.meals || []).slice().sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+      const en = L.energyNeeds(c.st, c.key);
       let h = '<div class="kv-row">' +
         '<div class="kv"><span>Repas</span><strong>' + tot.meals + ' / ' + c.t.meals + '</strong></div>' +
-        '<div class="kv"><span>Protéines</span><strong>' + tot.protein + (c.prot ? ' / ' + c.prot : '') + ' g</strong></div>' +
         '<div class="kv"><span>Qualité</span><strong>' + (tot.mealQuality !== null ? fmt.num(tot.mealQuality, 1) + '/5' : '–') + '</strong></div>' +
+        '<div class="kv kv-wide"><span>Protéines</span><strong>' + tot.protein + (c.prot ? ' / ' + c.prot : '') + ' g</strong>' + (c.prot ? meter((tot.protein / c.prot) * 100) : '') + '</div>' +
+        '<div class="kv kv-wide"><span>Calories</span><strong>' + (tot.kcal ? fmt.num(tot.kcal) : '–') + (en.kcal ? ' / ' + fmt.num(en.kcal) : '') + ' kcal</strong>' + (en.kcal && tot.kcal ? meter((tot.kcal / en.kcal) * 100) : '') + '</div>' +
         '</div>';
-      h += c.prot ? meter((tot.protein / c.prot) * 100) : '<p class="hint">Indique ton poids (section Corps ou Réglages) pour calculer ton objectif de protéines.</p>';
+      if (!c.prot) h += '<p class="hint">Indique ton poids (section Corps ou Réglages) pour calculer ton objectif de protéines.</p>';
+      else if (!en.kcal) h += '<p class="hint">Renseigne ' + esc(en.missing.join(', ')) + ' dans Réglages pour calculer ton besoin en calories.</p>';
+      else h += '<p class="hint">Cible du jour : ' + fmt.num(en.kcal) + ' kcal · protéines ' + en.protein + ' g · lipides ' + en.fat + ' g · glucides ' + en.carbs + ' g</p>';
       if (!meals.length) h += '<p class="empty">Aucun repas noté.</p>';
       else {
         h += '<ul class="items">' + meals.map((m) =>
@@ -234,7 +255,10 @@
     let body = '';
     groups.forEach(([id, label]) => {
       const items = c.st.hygiene.filter((h) => (h.when || 'jour') === id);
-      if (items.length) body += '<div class="sub-label">' + label + '</div>' + chips('hygiene', items, c.day.hygiene);
+      if (items.length) {
+        body += '<div class="sub-row"><div class="sub-label">' + label + '</div><button type="button" class="link-btn small" data-action="hyg-all" data-when="' + id + '">Tout cocher</button></div>' +
+          chips('hygiene', items, c.day.hygiene);
+      }
     });
     if (!c.st.hygiene.length) body = '<p class="empty">Ajoute ta routine dans Réglages.</p>';
     return section('hygiene', '🧴', 'Hygiène & soins', 'hygiene-meta', body, c);
@@ -262,7 +286,7 @@
 
   function habitsSection(c) {
     return section('habits', '✅', 'Habitudes & compléments', 'habits-meta',
-      (c.st.habits.length ? '<div class="sub-label">Habitudes</div>' + chips('habits', c.st.habits, c.day.habits) : '') +
+      (c.st.habits.length ? '<div class="sub-row"><div class="sub-label">Habitudes</div><button type="button" class="link-btn small" data-action="habits-copy">Comme hier</button></div>' + chips('habits', c.st.habits, c.day.habits) : '') +
       (c.st.supplements.length ? '<div class="sub-label">Compléments</div>' + chips('supplements', c.st.supplements, c.day.supplements) : ''), c);
   }
 
@@ -296,7 +320,7 @@
       '<button type="button" class="icon-btn" data-action="day-next" aria-label="Jour suivant"' + (c.key >= today ? ' disabled' : '') + '>›</button>' +
       '</header>' +
       (!c.isToday ? '<div class="center"><button type="button" class="link-btn" data-action="day-today">Revenir à aujourd’hui</button></div>' : '') +
-      out('scorecard', c) + out('alert', c) + out('plan', c) +
+      out('scorecard', c) + out('alert', c) + out('coach', c) + out('plan', c) +
       '<nav class="jump" aria-label="Aller à une section">' + JUMPS.map(([id, l]) => '<button type="button" class="chip chip-sm" data-action="jump" data-target="sec-' + id + '">' + l + '</button>').join('') + '</nav>' +
       sleepSection(c) + waterSection(c) + nutritionSection(c) + trainingSection(c) + hygieneSection(c) + mindSection(c) + habitsSection(c) + bodySection(c) + journalSection(c);
   }
@@ -338,6 +362,37 @@
     });
     el.setAttribute('aria-pressed', String(now));
     if (now && navigator.vibrate) navigator.vibrate(8);
+    refresh();
+  });
+
+  function syncChips(group) {
+    const d = LA.store.getDay(curKey)[group] || {};
+    document.querySelectorAll('[data-action="toggle"][data-path^="' + group + '."]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(!!d[b.dataset.path.split('.')[1]]));
+    });
+  }
+
+  on('click', 'hyg-all', (el) => {
+    const when = el.dataset.when;
+    const ids = LA.store.state.hygiene.filter((h) => (h.when || 'jour') === when).map((h) => h.id);
+    LA.store.editDay(curKey, (d) => {
+      const all = ids.every((id) => d.hygiene[id]);
+      ids.forEach((id) => { if (all) delete d.hygiene[id]; else d.hygiene[id] = true; });
+    });
+    syncChips('hygiene');
+    if (navigator.vibrate) navigator.vibrate(12);
+    refresh();
+  });
+
+  on('click', 'habits-copy', () => {
+    const y = LA.store.state.days[L.addDays(curKey, -1)];
+    if (!y || (!Object.keys(y.habits || {}).length && !Object.keys(y.supplements || {}).length)) { LA.ui.toast('Rien de coché la veille'); return; }
+    LA.store.editDay(curKey, (d) => {
+      Object.keys(y.habits || {}).forEach((id) => { if (y.habits[id]) d.habits[id] = true; });
+      Object.keys(y.supplements || {}).forEach((id) => { if (y.supplements[id]) d.supplements[id] = true; });
+    });
+    syncChips('habits'); syncChips('supplements');
+    LA.ui.toast('Habitudes d’hier reprises');
     refresh();
   });
 

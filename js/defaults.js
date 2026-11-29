@@ -6,7 +6,24 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const profile = { name: '', age: 19, heightCm: null, weightKg: null, goal: 'muscle', why: '' };
+  const profile = { name: '', sex: 'h', age: 19, heightCm: null, weightKg: null, goal: 'muscle', activity: 'actif', why: '' };
+
+  // Niveau d'activité → multiplicateur du métabolisme de base (Mifflin-St Jeor)
+  const activityLevels = [
+    { id: 'sedentaire', label: 'Sédentaire (peu de sport)', factor: 1.2 },
+    { id: 'leger', label: 'Léger (1 à 3 séances / semaine)', factor: 1.375 },
+    { id: 'actif', label: 'Actif (3 à 5 séances / semaine)', factor: 1.55 },
+    { id: 'tres', label: 'Très actif (6 à 7 séances / semaine)', factor: 1.725 },
+    { id: 'extreme', label: 'Extrême (2 entraînements / jour)', factor: 1.9 },
+  ];
+
+  // Objectif → ajustement calorique et rythme de poids visé (kg / semaine)
+  const goals = [
+    { id: 'muscle', label: 'Prise de muscle', kcalPct: 0.1, rate: [0.1, 0.4], rateLabel: '+0,1 à +0,4 kg / semaine' },
+    { id: 'recompo', label: 'Recomposition', kcalPct: 0, rate: [-0.15, 0.15], rateLabel: 'poids stable (± 0,15 kg / semaine)' },
+    { id: 'seche', label: 'Perte de gras', kcalPct: -0.15, rate: [-0.8, -0.25], rateLabel: '−0,25 à −0,8 kg / semaine' },
+    { id: 'perf', label: 'Performance & santé', kcalPct: 0.05, rate: [-0.1, 0.25], rateLabel: 'poids stable ou en légère hausse' },
+  ];
 
   // Objectifs quotidiens (tous modifiables dans Réglages). 0 = critère désactivé.
   const targets = {
@@ -23,6 +40,8 @@
     reading: 20,        // minutes de lecture
     learning: 30,       // minutes d'apprentissage difficile
     meditation: 10,     // minutes de respiration / méditation
+    kcal: 0,            // calories / jour (0 = calcul automatique)
+    fatPct: 30,         // part des lipides dans les calories (25 à 35 %)
   };
 
   // Les 7 piliers du score quotidien (somme des poids = 100).
@@ -111,30 +130,30 @@
 
   // Aliments rapides : un tap ajoute la description, les protéines estimées (≈) et l'étiquette.
   const foods = [
-    { label: '3 œufs', p: 19, tag: 'proteines' },
-    { label: 'Poulet 150 g', p: 33, tag: 'proteines' },
-    { label: 'Steak de bœuf 150 g', p: 31, tag: 'proteines' },
-    { label: 'Saumon 150 g', p: 30, tag: 'lipides' },
-    { label: 'Sardines (1 boîte)', p: 20, tag: 'lipides' },
-    { label: 'Thon (1 boîte)', p: 25, tag: 'proteines' },
-    { label: 'Skyr / yaourt grec 150 g', p: 12, tag: 'proteines' },
-    { label: 'Fromage blanc 200 g', p: 15, tag: 'proteines' },
-    { label: 'Whey (1 dose)', p: 24, tag: 'proteines' },
-    { label: 'Lentilles 200 g', p: 18, tag: 'feculents' },
-    { label: 'Tofu 150 g', p: 18, tag: 'proteines' },
-    { label: 'Comté 30 g', p: 8, tag: null },
-    { label: 'Lait 250 ml', p: 8, tag: null },
-    { label: 'Flocons d’avoine 80 g', p: 10, tag: 'feculents' },
-    { label: 'Riz 200 g (cuit)', p: 5, tag: 'feculents' },
-    { label: 'Pommes de terre 300 g', p: 6, tag: 'feculents' },
-    { label: 'Pâtes 250 g (cuites)', p: 13, tag: 'feculents' },
-    { label: 'Pain complet 2 tranches', p: 6, tag: 'feculents' },
-    { label: 'Légumes verts', p: 2, tag: 'legumes' },
-    { label: 'Avocat', p: 2, tag: 'lipides' },
-    { label: 'Noix / amandes 30 g', p: 6, tag: 'lipides' },
-    { label: 'Huile d’olive', p: 0, tag: 'lipides' },
-    { label: 'Banane', p: 1, tag: 'fruits' },
-    { label: 'Fruits rouges', p: 1, tag: 'fruits' },
+    { label: '3 œufs', p: 19, tag: 'proteines', k: 220 },
+    { label: 'Poulet 150 g', p: 33, tag: 'proteines', k: 165 },
+    { label: 'Steak de bœuf 150 g', p: 31, tag: 'proteines', k: 190 },
+    { label: 'Saumon 150 g', p: 30, tag: 'lipides', k: 300 },
+    { label: 'Sardines (1 boîte)', p: 20, tag: 'lipides', k: 190 },
+    { label: 'Thon (1 boîte)', p: 25, tag: 'proteines', k: 125 },
+    { label: 'Skyr / yaourt grec 150 g', p: 12, tag: 'proteines', k: 120 },
+    { label: 'Fromage blanc 200 g', p: 15, tag: 'proteines', k: 120 },
+    { label: 'Whey (1 dose)', p: 24, tag: 'proteines', k: 120 },
+    { label: 'Lentilles 200 g', p: 18, tag: 'feculents', k: 230 },
+    { label: 'Tofu 150 g', p: 18, tag: 'proteines', k: 180 },
+    { label: 'Comté 30 g', p: 8, tag: null, k: 125 },
+    { label: 'Lait 250 ml', p: 8, tag: null, k: 115 },
+    { label: 'Flocons d’avoine 80 g', p: 10, tag: 'feculents', k: 300 },
+    { label: 'Riz 200 g (cuit)', p: 5, tag: 'feculents', k: 260 },
+    { label: 'Pommes de terre 300 g', p: 6, tag: 'feculents', k: 240 },
+    { label: 'Pâtes 250 g (cuites)', p: 13, tag: 'feculents', k: 370 },
+    { label: 'Pain complet 2 tranches', p: 6, tag: 'feculents', k: 175 },
+    { label: 'Légumes verts', p: 2, tag: 'legumes', k: 60 },
+    { label: 'Avocat', p: 2, tag: 'lipides', k: 240 },
+    { label: 'Noix / amandes 30 g', p: 6, tag: 'lipides', k: 180 },
+    { label: 'Huile d’olive (1 c. à s.)', p: 0, tag: 'lipides', k: 90 },
+    { label: 'Banane', p: 1, tag: 'fruits', k: 105 },
+    { label: 'Fruits rouges', p: 1, tag: 'fruits', k: 50 },
   ];
 
   const cardioTypes = ['Course', 'Vélo', 'Rameur', 'Natation', 'Marche rapide', 'Corde à sauter', 'Elliptique', 'Sport collectif', 'Autre'];
@@ -291,6 +310,7 @@
   };
 
   return {
+    activityLevels, goals,
     profile, targets, pillars, hygiene, habits, supplements, exercises, weekPlan, templates,
     mealTypes, mealTags, qualityLabels, foods, cardioTypes, cardioIntensities,
     program, idealDay, priorities, keyFoods, supplementGuide, healthNotes, notes, signalCategory,

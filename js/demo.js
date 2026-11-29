@@ -58,7 +58,7 @@
 
       if (isToday) {
         d.waterMl = 750;
-        d.meals.push({ id: 'm' + i + 'a', type: 'Petit-déjeuner', time: '08:00', desc: '3 œufs, flocons d’avoine, banane', quality: 4, protein: 30, tags: ['proteines', 'feculents', 'fruits', 'maison'] });
+        d.meals.push({ id: 'm' + i + 'a', type: 'Petit-déjeuner', time: '08:00', desc: '3 œufs, flocons d’avoine, banane', quality: 4, protein: 30, kcal: 625, tags: ['proteines', 'feculents', 'fruits', 'maison'] });
         d.habits = { 'hb-lumiere': true, 'hb-eau-reveil': true };
         d.hygiene = { 'h-dents-m': true, 'h-visage-m': true, 'h-deo': true };
         d.supplements = { 'sp-creatine': true };
@@ -78,6 +78,7 @@
           id: 'm' + i + '-' + m, type: types[order[m]] || 'Collation', time: ['08:00', '12:30', '16:30', '19:30', '21:30'][order[m]] || '16:30',
           desc: q >= 4 ? 'Repas équilibré fait maison' : q <= 2 ? 'Fast-food / snack' : 'Repas simple',
           quality: q, protein: Math.round((18 + p * 18 + (r() - 0.5) * 12) * (types[order[m]] === 'Collation' ? 0.6 : 1)),
+          kcal: Math.round(((types[order[m]] === 'Collation' ? 280 : 640) + p * 120 + (r() - 0.5) * 180) / 10) * 10,
           tags: q >= 4 ? ['proteines', 'legumes', 'maison'] : q <= 2 ? ['ultra'] : ['proteines'],
         });
       }
