@@ -114,7 +114,7 @@
     const per = weekly ? ' · moyenne par semaine' : '';
 
     let h = '<header class="top top-simple"><div class="top-title"><span class="eyebrow">Évolution</span><span class="h1">Progrès</span></div></header>' +
-      (hasAny ? '<div class="seg subtabs" role="tablist" aria-label="Sections">' + TABS.map(([id, l]) => '<button type="button" role="tab" data-action="ptab" data-value="' + id + '" aria-pressed="' + (tab === id) + '" aria-selected="' + (tab === id) + '">' + l + '</button>').join('') + '</div>' : '') +
+      (hasAny ? '<div class="seg subtabs" role="group" aria-label="Sections">' + TABS.map(([id, l]) => '<button type="button" data-action="ptab" data-value="' + id + '" aria-pressed="' + (tab === id) + '">' + l + '</button>').join('') + '</div>' : '') +
       '<div class="filters" role="group" aria-label="Période">' + RANGES.map(([n, l]) => '<button type="button" class="chip" data-action="range" data-value="' + n + '" aria-pressed="' + (range === n) + '">' + l + '</button>').join('') + '</div>';
 
     if (!hasAny) {

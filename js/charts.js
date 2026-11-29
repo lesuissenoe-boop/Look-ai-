@@ -47,7 +47,7 @@
     const idx = [];
     for (let i = c.labels.length - 1; i >= 0; i--) if (c.series.some((s) => isNum(s.values[i]))) idx.push(i);
     if (!idx.length) return '';
-    let h = '<details class="chart-data"><summary>Voir les données</summary><div class="table-wrap"><table><thead><tr><th>' + esc(c.labelHead || 'Date') + '</th>';
+    let h = '<details class="chart-data"><summary>Voir les données</summary><div class="table-wrap" tabindex="0"><table><thead><tr><th>' + esc(c.labelHead || 'Date') + '</th>';
     c.series.forEach((s) => { h += '<th>' + esc(s.name) + '</th>'; });
     h += '</tr></thead><tbody>';
     idx.forEach((i) => {

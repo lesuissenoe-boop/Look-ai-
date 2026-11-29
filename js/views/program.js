@@ -26,7 +26,7 @@
       ['Poids', a.weightAvg, b.weightAvg, (v) => fmt.num(v, 1) + ' kg'],
     ].filter((r) => L.isNum(r[1]) || L.isNum(r[2]));
     const prs = L.personalRecords(st).filter((r) => r.best.e1rm && r.first.e1rm).slice(0, 5);
-    return '<div class="table-wrap"><table class="cmp-table"><thead><tr><th></th><th>Semaine 1</th><th>7 derniers jours</th></tr></thead><tbody>' +
+    return '<div class="table-wrap" tabindex="0"><table class="cmp-table"><thead><tr><th></th><th>Semaine 1</th><th>7 derniers jours</th></tr></thead><tbody>' +
       rows.map((r) => '<tr><td>' + r[0] + '</td><td>' + (L.isNum(r[1]) ? r[3](r[1]) : '–') + '</td><td><strong>' + (L.isNum(r[2]) ? r[3](r[2]) : '–') + '</strong></td></tr>').join('') +
       prs.map((r) => '<tr><td>1RM ' + esc(r.name) + '</td><td>' + fmt.num(r.first.e1rm, 1) + ' kg</td><td><strong>' + fmt.num(r.best.e1rm, 1) + ' kg</strong></td></tr>').join('') +
       '</tbody></table></div>';
@@ -106,7 +106,7 @@
     const use = ['Échauffement, récupération active', '2 séances de 30 à 40 min / semaine : cœur, récupération, cerveau', 'Footing soutenu', 'Fractionné court', 'Sprints très courts'];
     return '<section class="card"><div class="card-head"><h2>❤️ Zones cardio</h2><span class="card-meta">FC max ≈ ' + hz.max + '</span></div>' +
       '<p class="hint">Estimation selon ton âge (formule de Tanaka). Une montre ou une ceinture cardio donne la mesure ; sans capteur, la zone 2 correspond à un effort où tu peux encore parler en phrases complètes.</p>' +
-      '<div class="table-wrap"><table><thead><tr><th>Zone</th><th>BPM</th><th>Usage</th></tr></thead><tbody>' +
+      '<div class="table-wrap" tabindex="0"><table><thead><tr><th>Zone</th><th>BPM</th><th>Usage</th></tr></thead><tbody>' +
       hz.zones.map((z, i) => '<tr' + (z.z === 2 ? ' class="hl"' : '') + '><td><strong>Z' + z.z + '</strong> ' + esc(z.label) + '</td><td>' + z.lo + '–' + z.hi + '</td><td>' + esc(use[i]) + '</td></tr>').join('') +
       '</tbody></table></div></section>';
   }
@@ -122,11 +122,11 @@
 
       '<section class="card"><div class="card-head"><h2>🥩 Repères nutrition</h2></div>' + nutritionPlan(st) +
       '<ul class="checklist"><li><strong>Protéines :</strong> 1,6 à 2,2 g/kg, soit ' + esc(prot) + '</li><li><strong>Lipides :</strong> environ 25 à 35 % des calories</li><li><strong>Glucides :</strong> le reste de tes besoins énergétiques</li><li>Ne pas manger trop peu pour « rester sec »</li></ul>' +
-      '<details><summary>Aliments à privilégier</summary><div class="table-wrap"><table><tbody>' + D.keyFoods.map((f) => '<tr><td><strong>' + esc(f[0]) + '</strong></td><td>' + esc(f[1]) + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<details><summary>Aliments à privilégier</summary><div class="table-wrap" tabindex="0"><table><tbody>' + D.keyFoods.map((f) => '<tr><td><strong>' + esc(f[0]) + '</strong></td><td>' + esc(f[1]) + '</td></tr>').join('') + '</tbody></table></div>' +
       '<p class="hint">Zinc, magnésium, vitamine D, oméga-3, iode et choline : surtout utiles pour corriger une carence. En prendre plus que nécessaire n’augmente pas la testostérone.</p></details></section>' +
 
       cardioCard(st) +
-      '<section class="card"><div class="card-head"><h2>💊 Compléments</h2></div><div class="table-wrap"><table><tbody>' +
+      '<section class="card"><div class="card-head"><h2>💊 Compléments</h2></div><div class="table-wrap" tabindex="0"><table><tbody>' +
       D.supplementGuide.map((s) => '<tr><td><strong>' + esc(s[0]) + '</strong></td><td>' + esc(s[1]) + '</td><td><span class="verdict v-' + (s[2] === 'oui' ? 'yes' : s[2] === 'non' ? 'no' : 'maybe') + '">' + (s[2] === 'oui' ? '✓ oui' : s[2] === 'non' ? '✕ non' : '~ ' + esc(s[2])) + '</span></td></tr>').join('') +
       '</tbody></table></div></section>' +
 
