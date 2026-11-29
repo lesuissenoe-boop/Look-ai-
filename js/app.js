@@ -73,6 +73,7 @@
   route();
   if (LA.loadError) LA.ui.toast('⚠️ Données illisibles : une copie a été mise de côté.');
   else setTimeout(checkBadges, 2500); // succès atteints sans nouvelle saisie (ex. jour 30 du programme)
+  if (LA.welcome && LA.welcome.shouldShow(LA.store.state) && current === 'today') setTimeout(LA.welcome.open, 300);
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && current === 'today' && LA.views.today.onVisible) LA.views.today.onVisible();

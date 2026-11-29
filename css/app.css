@@ -701,3 +701,13 @@ tr.hl td { background: var(--accent-soft); }
 .ps-b { right: 8px; }
 .ps-range { width: 100%; margin: 8px 0 4px; accent-color: var(--accent); }
 .photo-slider { width: min(100%, calc(60vh * 0.75)); margin: 0 auto; }
+
+/* ---------- Accueil ---------- */
+.welcome-hero { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; background: var(--accent-soft); }
+.welcome-hero img { flex: none; border-radius: 14px; }
+.welcome-hero div { display: grid; gap: 2px; }
+.welcome-hero strong { font-size: 17px; }
+.welcome-hero span { font-size: 13px; color: var(--text-2); }
+.welcome .chip { justify-self: start; }
+.sheet-actions-col { flex-direction: column; }
+.sheet-actions-col .btn-row { margin-top: 0; }
