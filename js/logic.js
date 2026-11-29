@@ -813,7 +813,78 @@
     };
   }
 
+  /* ---------- Succès ---------- */
+  // Plus longue suite de jours consécutifs (jusqu'à aujourd'hui) qui vérifient pred
+  function longestRun(state, today, pred) {
+    const keys = Object.keys(state.days).sort();
+    if (!keys.length) return 0;
+    let run = 0, best = 0;
+    for (let k = keys[0]; k <= today; k = addDays(k, 1)) {
+      const d = state.days[k];
+      run = d && !isDayEmpty(d) && pred(d, k) ? run + 1 : 0;
+      if (run > best) best = run;
+    }
+    return best;
+  }
+
+  function badgeMetrics(state, today) {
+    const t = state.targets;
+    const keys = Object.keys(state.days).filter((k) => k <= today && !isDayEmpty(state.days[k])).sort();
+    const scores = keys.map((k) => dayScore(state, k).total);
+    let workouts = 0, cardio = 0, deep = 0, reading = 0;
+    keys.forEach((k) => {
+      const d = state.days[k];
+      (d.workouts || []).forEach((w) => { workouts++; if (w.kind === 'cardio') cardio++; });
+      deep += (d.mind && d.mind.deepWork) || 0;
+      reading += (d.mind && d.mind.reading) || 0;
+    });
+    let prs = 0;
+    trainedExercises(state).forEach((name) => {
+      let best = 0;
+      exerciseHistory(state, name).forEach((x, i) => {
+        const v = x.e1rm || x.maxReps;
+        if (i > 0 && v > best) prs++;
+        best = Math.max(best, v);
+      });
+    });
+    // Retour en force : jour validé précédé d'au moins 2 jours non validés, après un premier jour validé
+    let comeback = 0, seenValid = false, gap = 0;
+    if (keys.length) {
+      for (let k = keys[0]; k <= today; k = addDays(k, 1)) {
+        const ok = state.days[k] && dayScore(state, k).total >= VALID;
+        if (ok) { if (seenValid && gap >= 2) comeback = 1; seenValid = true; gap = 0; } else gap++;
+      }
+    }
+    const pi = programInfo(state, today);
+    return {
+      days: keys.length,
+      streak: streaks(state, today).best,
+      maxScore: scores.length ? Math.max(...scores) : 0,
+      sleepRun: t.sleepH > 0 ? longestRun(state, today, (d) => (sleepHours(d.sleep) || 0) >= t.sleepH - 0.25) : 0,
+      waterRun: t.waterL > 0 ? longestRun(state, today, (d) => (d.waterMl || 0) >= t.waterL * 1000) : 0,
+      proteinRun: longestRun(state, today, (d, k) => { const pt = proteinTarget(state, k); return !!pt && dayTotals(state, k, d).protein >= pt; }),
+      hygieneRun: state.hygiene.length ? longestRun(state, today, (d) => state.hygiene.every((h) => (d.hygiene || {})[h.id])) : 0,
+      workouts, cardio, prs, deep, reading, comeback,
+      programDay: pi && !pi.notStarted ? Math.min(pi.day, pi.length) : 0,
+      notes: state.notes.length,
+      reviews: Object.keys(state.reviews || {}).length,
+    };
+  }
+
+  function badges(state, today) {
+    const m = badgeMetrics(state, today);
+    const earnedMeta = (state.meta && state.meta.badges) || {};
+    return D.badges.map((b) => {
+      const value = m[b.metric] || 0;
+      return Object.assign({}, b, {
+        value, earned: value >= b.goal || !!earnedMeta[b.id],
+        progress: Math.min(1, value / b.goal), date: earnedMeta[b.id] || null,
+      });
+    });
+  }
+
   return {
+    badges, badgeMetrics, longestRun,
     insights, weekStart, weekReview, FOCUS_TIPS,
     hrZones, zoneOf, pace,
     energyNeeds, weightTrend, nutritionAdvice, proteinIdeas, dailyCoach,

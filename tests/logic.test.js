@@ -321,3 +321,25 @@ test('bilan de la semaine : semaine lundi → dimanche, records et focus', () =>
   assert.equal(r.weakest.id, 'water');
   assert.ok(r.focus.length > 10);
 });
+
+test('succès : métriques et déblocage', () => {
+  const st = freshState();
+  assert.ok(L.badges(st, SUNDAY).every((b) => !b.earned));
+  ['2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28'].forEach((k) => { st.days[k] = perfectDay(st); });
+  const m = L.badgeMetrics(st, SUNDAY);
+  assert.equal(m.days, 4);
+  assert.equal(m.streak, 4);
+  assert.equal(m.maxScore, 100);
+  assert.equal(m.workouts, 4);
+  assert.equal(m.waterRun, 4);
+  assert.equal(m.hygieneRun, 4);
+  const earned = L.badges(st, SUNDAY).filter((b) => b.earned).map((b) => b.id);
+  assert.ok(earned.includes('first') && earned.includes('streak-3') && earned.includes('score-100'));
+  assert.ok(!earned.includes('streak-7'));
+  // Retour en force : pause de 2 jours puis journée validée
+  st.days['2026-11-21'] = perfectDay(st);
+  assert.equal(L.badgeMetrics(st, SUNDAY).comeback, 1);
+  // Un succès enregistré reste acquis
+  st.meta.badges['streak-90'] = '2026-01-01';
+  assert.ok(L.badges(st, SUNDAY).find((b) => b.id === 'streak-90').earned);
+});

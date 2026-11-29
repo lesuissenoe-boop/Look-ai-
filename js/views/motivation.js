@@ -8,6 +8,20 @@
   let salt = 0;
   const CATS = [['discipline', 'Discipline'], ['relance', 'Après un relâchement'], ['sommeil', 'Sommeil'], ['nutrition', 'Nutrition'], ['eau', 'Hydratation'], ['entrainement', 'Entraînement'], ['mental', 'Mental'], ['hygiene', 'Soins']];
 
+  function badgesCard(st, today) {
+    const list = L.badges(st, today);
+    const earned = list.filter((b) => b.earned);
+    const locked = list.filter((b) => !b.earned).sort((a, b) => b.progress - a.progress);
+    const tile = (b) => '<li class="badge' + (b.earned ? ' on' : '') + '" title="' + esc(b.desc) + '">' +
+      '<span class="b-icon" aria-hidden="true">' + b.icon + '</span><strong>' + esc(b.title) + '</strong><span class="b-desc">' + esc(b.desc) + '</span>' +
+      (b.earned ? '<span class="b-date">' + (b.date ? 'le ' + esc(LA.ui.fmt.dateShort(b.date)) : '✓') + '</span>'
+        : LA.ui.meter(b.progress * 100) + '<span class="b-date">' + LA.ui.fmt.num(Math.min(b.value, b.goal)) + ' / ' + LA.ui.fmt.num(b.goal) + '</span>') + '</li>';
+    return '<section class="card"><div class="card-head"><h2>🏅 Succès</h2><span class="card-meta">' + earned.length + ' / ' + list.length + '</span></div>' +
+      (earned.length ? '<ul class="badges">' + earned.map(tile).join('') + '</ul>' : '<p class="hint">Ton premier succès arrive dès ta première journée renseignée.</p>') +
+      (locked.length ? '<details' + (earned.length ? '' : ' open') + '><summary>À débloquer (' + locked.length + ')</summary><ul class="badges">' + locked.map(tile).join('') + '</ul></details>' : '') +
+      '</section>';
+  }
+
   function render(root) {
     const st = LA.store.state;
     const today = L.dateKey();
@@ -42,6 +56,7 @@
         : '<p class="empty">Aucune note pour l’instant.</p>') +
       '</section>' +
 
+      badgesCard(st, today) +
       '<section class="card"><div class="card-head"><h2>📚 Notes de l’app</h2></div>' +
       CATS.map(([id, label]) => {
         const list = D.notes.filter((n) => n.cat === id);

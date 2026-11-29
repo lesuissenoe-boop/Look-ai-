@@ -25,6 +25,7 @@
     try {
       state.updatedAt = Date.now();
       localStorage.setItem(KEY, JSON.stringify(state));
+      if (LA.onSaved) LA.onSaved();
       return true;
     } catch (e) {
       if (LA.ui) LA.ui.toast('⚠️ Sauvegarde impossible (stockage plein ou bloqué). Exporte tes données.');

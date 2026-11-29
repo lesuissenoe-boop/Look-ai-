@@ -304,6 +304,37 @@
     { cat: 'hygiene', text: 'SPF le matin, nettoyant le soir : la base qui change tout.' },
   ];
 
+  /* ---------- Succès ---------- */
+  // metric : valeur calculée par logic.badges() ; goal : seuil à atteindre
+  const badges = [
+    { id: 'first', icon: '🌱', title: 'Premier pas', desc: 'Renseigner une première journée', metric: 'days', goal: 1 },
+    { id: 'days-30', icon: '📒', title: 'Assidu', desc: '30 journées renseignées', metric: 'days', goal: 30 },
+    { id: 'days-100', icon: '📚', title: 'Journal de bord', desc: '100 journées renseignées', metric: 'days', goal: 100 },
+    { id: 'streak-3', icon: '🔥', title: 'Lancé', desc: '3 jours validés d’affilée', metric: 'streak', goal: 3 },
+    { id: 'streak-7', icon: '🔥', title: 'Une semaine solide', desc: '7 jours validés d’affilée', metric: 'streak', goal: 7 },
+    { id: 'streak-30', icon: '💎', title: 'Un mois de discipline', desc: '30 jours validés d’affilée', metric: 'streak', goal: 30 },
+    { id: 'streak-90', icon: '👑', title: 'Inarrêtable', desc: '90 jours validés d’affilée', metric: 'streak', goal: 90 },
+    { id: 'score-90', icon: '⭐', title: 'Journée d’exception', desc: 'Un score de 90 ou plus', metric: 'maxScore', goal: 90 },
+    { id: 'score-100', icon: '💯', title: 'Journée parfaite', desc: 'Un score de 100', metric: 'maxScore', goal: 100 },
+    { id: 'sleep-7', icon: '😴', title: 'Maître du sommeil', desc: '7 nuits d’affilée à l’objectif', metric: 'sleepRun', goal: 7 },
+    { id: 'water-7', icon: '💧', title: 'Bien hydraté', desc: 'Objectif d’eau 7 jours d’affilée', metric: 'waterRun', goal: 7 },
+    { id: 'protein-7', icon: '🥩', title: 'Protéines au rendez-vous', desc: 'Objectif de protéines 7 jours d’affilée', metric: 'proteinRun', goal: 7 },
+    { id: 'hygiene-14', icon: '🧴', title: 'Routine impeccable', desc: 'Routine de soins complète 14 jours d’affilée', metric: 'hygieneRun', goal: 14 },
+    { id: 'workouts-10', icon: '🏋️', title: '10 séances', desc: '10 séances d’entraînement', metric: 'workouts', goal: 10 },
+    { id: 'workouts-50', icon: '🏋️', title: '50 séances', desc: '50 séances d’entraînement', metric: 'workouts', goal: 50 },
+    { id: 'workouts-100', icon: '🦾', title: 'Centurion', desc: '100 séances d’entraînement', metric: 'workouts', goal: 100 },
+    { id: 'cardio-20', icon: '🏃', title: 'Cœur solide', desc: '20 séances de cardio', metric: 'cardio', goal: 20 },
+    { id: 'pr-1', icon: '🏆', title: 'Premier record', desc: 'Battre un record de force', metric: 'prs', goal: 1 },
+    { id: 'pr-10', icon: '🏆', title: 'Machine à records', desc: 'Battre 10 records de force', metric: 'prs', goal: 10 },
+    { id: 'deep-1000', icon: '🧠', title: 'Cerveau affûté', desc: '1 000 minutes de concentration', metric: 'deep', goal: 1000 },
+    { id: 'read-600', icon: '📖', title: 'Lecteur', desc: '10 heures de lecture', metric: 'reading', goal: 600 },
+    { id: 'program-30', icon: '🗺️', title: 'Fondations posées', desc: 'Atteindre le jour 30 du programme', metric: 'programDay', goal: 30 },
+    { id: 'program-90', icon: '🏁', title: 'Programme terminé', desc: 'Atteindre le jour 90 du programme', metric: 'programDay', goal: 90 },
+    { id: 'comeback', icon: '🔄', title: 'Retour en force', desc: 'Revalider une journée après une pause', metric: 'comeback', goal: 1 },
+    { id: 'writer', icon: '✍️', title: 'Auteur', desc: 'Écrire ta première note de motivation', metric: 'notes', goal: 1 },
+    { id: 'review', icon: '📅', title: 'Introspection', desc: 'Écrire ton premier bilan de semaine', metric: 'reviews', goal: 1 },
+  ];
+
   const signalCategory = {
     nolog: 'relance', nolog1: 'relance', drop: 'relance', sleep: 'sommeil', water: 'eau',
     training: 'entrainement', junk: 'nutrition', energy: 'mental', evening: 'discipline', hygiene: 'hygiene',
@@ -313,6 +344,6 @@
     activityLevels, goals,
     profile, targets, pillars, hygiene, habits, supplements, exercises, weekPlan, templates,
     mealTypes, mealTags, qualityLabels, foods, cardioTypes, cardioIntensities,
-    program, idealDay, priorities, keyFoods, supplementGuide, healthNotes, notes, signalCategory,
+    badges, program, idealDay, priorities, keyFoods, supplementGuide, healthNotes, notes, signalCategory,
   };
 });

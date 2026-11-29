@@ -43,6 +43,20 @@
 
   LA.ui.on('click', 'go', (el) => go(el.dataset.view));
 
+  // ----- Succès : vérification différée après chaque sauvegarde -----
+  let badgeTimer = null;
+  function checkBadges() {
+    const st = LA.store.state;
+    const today = LA.logic.dateKey();
+    const fresh = LA.logic.badges(st, today).filter((b) => b.value >= b.goal && !st.meta.badges[b.id]);
+    if (!fresh.length) return;
+    LA.store.update((s) => { fresh.forEach((b) => { s.meta.badges[b.id] = today; }); });
+    LA.ui.toast('🏅 Succès débloqué : ' + fresh[0].icon + ' ' + fresh[0].title + (fresh.length > 1 ? ' (+' + (fresh.length - 1) + ' autres)' : ''));
+    if (navigator.vibrate) navigator.vibrate([30, 60, 30]);
+    if (current === 'motivation') rerender({ keepScroll: true });
+  }
+  LA.onSaved = () => { clearTimeout(badgeTimer); badgeTimer = setTimeout(checkBadges, 1200); };
+
   LA.app = {
     rerender, go, applyTheme,
     get current() { return current; },
@@ -58,6 +72,7 @@
   window.addEventListener('hashchange', route);
   route();
   if (LA.loadError) LA.ui.toast('⚠️ Données illisibles : une copie a été mise de côté.');
+  else setTimeout(checkBadges, 2500); // succès atteints sans nouvelle saisie (ex. jour 30 du programme)
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && current === 'today' && LA.views.today.onVisible) LA.views.today.onVisible();
