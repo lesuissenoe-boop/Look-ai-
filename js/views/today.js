@@ -311,7 +311,8 @@
       '<div class="grid2">' +
       '<label class="field"><span>Poids (kg)</span><input type="number" inputmode="decimal" step="0.1" min="0" data-input="bind" data-type="num" data-path="body.weight" value="' + val(b.weight) + '" placeholder="ex. 72,5"></label>' +
       '<label class="field"><span>Tour de taille (cm)</span><input type="number" inputmode="decimal" step="0.5" min="0" data-input="bind" data-type="num" data-path="body.waist" value="' + val(b.waist) + '"></label>' +
-      '</div><p class="hint">Pèse-toi le matin à jeun, 2 à 3 fois par semaine : c’est la tendance qui compte.</p>', c);
+      '</div><p class="hint">Pèse-toi le matin à jeun, 2 à 3 fois par semaine : c’est la tendance qui compte.</p>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-action="photo-add" data-date="' + c.key + '">📸 Photos de progression</button>', c);
   }
 
   function journalSection(c) {

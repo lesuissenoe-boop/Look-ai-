@@ -211,9 +211,9 @@
     }
 
     // Corps
+    h += '<h2 class="group-title">⚖️ Corps</h2><section class="card" id="photos-card"><p class="hint">Chargement des photos…</p></section>';
     const wv = g((x) => x.weight);
     if (wv.some(L.isNum)) {
-      h += '<h2 class="group-title">⚖️ Corps</h2>';
       h += card('Poids', (L.isNum(cur.weight) ? 'Dernier : ' + fmt.num(cur.weight, 1) + ' kg' : '') + (L.isNum(cur.weightAvg) && L.isNum(prev.weightAvg) ? ' · ' + (cur.weightAvg - prev.weightAvg >= 0 ? '+' : '−') + fmt.num(Math.abs(cur.weightAvg - prev.weightAvg), 1) + ' kg vs période préc.' : '') + per,
         line('Poids', wv, { connect: true, fmt: (v) => fmt.num(v, 1) + ' kg', tickFmt: (v) => fmt.num(v, 1) }));
       const waist = g((x) => x.waist);
@@ -261,5 +261,8 @@
 
   on('click', 'open-review', (el) => { weekOffset = Number(el.dataset.offset) || 0; LA.app.go('progress'); });
 
-  LA.views.progress = { title: 'Progrès', render };
+  LA.views.progress = {
+    title: 'Progrès', render,
+    afterRender(root) { if (LA.photos) LA.photos.fillCard(root.querySelector('#photos-card')); },
+  };
 })();

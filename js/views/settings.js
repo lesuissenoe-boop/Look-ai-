@@ -131,7 +131,7 @@
         '<li>Une fois installée, l’app s’ouvre en plein écran et fonctionne hors connexion.</li></ul>') + '</section>' +
 
       '<section class="card"><div class="card-head"><h2>💾 Mes données</h2><span class="card-meta">' + fmt.plural(days, 'jour', 'jours') + ' · ' + size + ' Ko</span></div>' +
-      '<p class="hint">Tout est stocké uniquement sur cet appareil. Exporte une sauvegarde régulièrement (et avant de changer de téléphone).' + (st.meta.lastExport ? ' Dernière sauvegarde : ' + esc(fmt.dateMed(st.meta.lastExport)) + '.' : ' Aucune sauvegarde pour l’instant.') + '</p>' +
+      '<p class="hint">Tout est stocké uniquement sur cet appareil. Exporte une sauvegarde régulièrement (et avant de changer de téléphone). Les photos de progression ne sont pas incluses dans le fichier.' + (st.meta.lastExport ? ' Dernière sauvegarde : ' + esc(fmt.dateMed(st.meta.lastExport)) + '.' : ' Aucune sauvegarde pour l’instant.') + '</p>' +
       '<div class="btn-col">' +
       '<button type="button" class="btn btn-soft btn-block" data-action="export">⬇️ Exporter une sauvegarde (.json)</button>' +
       '<label class="btn btn-soft btn-block file-like">⬆️ Importer une sauvegarde<input type="file" accept="application/json,.json" data-change="import"></label>' +
@@ -254,6 +254,7 @@
     if (!confirm('Effacer toutes tes données ? Cette action est irréversible.')) return;
     if (!confirm('Vraiment tout effacer ? Pense à exporter une sauvegarde avant.')) return;
     LA.store.reset();
+    if (LA.photos) LA.photos.clear().catch(() => {});
     LA.app.applyTheme();
     LA.ui.toast('Données effacées');
     LA.app.go('today');
