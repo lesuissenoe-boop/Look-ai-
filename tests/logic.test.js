@@ -343,3 +343,27 @@ test('succès : métriques et déblocage', () => {
   st.meta.badges['streak-90'] = '2026-01-01';
   assert.ok(L.badges(st, SUNDAY).find((b) => b.id === 'streak-90').earned);
 });
+
+test('rappels : fichier calendrier valide', () => {
+  const st = freshState();
+  const ics = L.buildICS(st, SUNDAY);
+  const lines = ics.split('\r\n');
+  assert.equal(lines[0], 'BEGIN:VCALENDAR');
+  assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
+  const events = (ics.match(/BEGIN:VEVENT/g) || []).length;
+  // réveil + 3 eau + 6 séances (semaine type sans le dimanche) + écrans + journal + bilan
+  assert.equal(events, 13);
+  assert.equal((ics.match(/BEGIN:VALARM/g) || []).length, events);
+  assert.ok(lines.every((l) => Buffer.byteLength(l, 'utf8') <= 75), 'lignes ≤ 75 octets');
+  assert.ok(ics.includes('RRULE:FREQ=WEEKLY;BYDAY=MO'));
+  assert.ok(ics.includes('DTSTART:20261130T173000')); // lundi 30/11, séance Push
+  assert.ok(ics.includes('DTSTART:20261130T223000')); // écrans rangés = coucher 23:00 − 30 min
+  assert.ok(ics.includes('Objectif : 2\\,5 L')); // virgule échappée
+  st.reminders = { wake: false, water: false, workout: false, screens: false, log: false, review: true, reviewTime: '19:00' };
+  assert.equal((L.buildICS(st, SUNDAY).match(/BEGIN:VEVENT/g) || []).length, 1);
+  assert.ok(L.buildICS(st, SUNDAY).includes('DTSTART:20261206T190000')); // dimanche suivant
+  // Repliage : une très longue ligne est découpée sans casser les caractères
+  const folded = L.icsFold('DESCRIPTION:' + '😀'.repeat(40));
+  assert.ok(folded.split('\r\n').every((l) => Buffer.byteLength(l, 'utf8') <= 75));
+  assert.equal(folded.replace(/\r\n /g, ''), 'DESCRIPTION:' + '😀'.repeat(40));
+});

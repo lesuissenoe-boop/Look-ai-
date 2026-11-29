@@ -304,6 +304,16 @@
     { cat: 'hygiene', text: 'SPF le matin, nettoyant le soir : la base qui change tout.' },
   ];
 
+  /* ---------- Rappels (export calendrier) ---------- */
+  const reminders = {
+    wake: true,
+    water: true, waterTimes: ['10:00', '14:00', '17:00'],
+    workout: true, workoutTime: '17:30',
+    screens: true,
+    log: true, logTime: '21:00',
+    review: true, reviewTime: '19:00',
+  };
+
   /* ---------- Succès ---------- */
   // metric : valeur calculée par logic.badges() ; goal : seuil à atteindre
   const badges = [
@@ -344,6 +354,6 @@
     activityLevels, goals,
     profile, targets, pillars, hygiene, habits, supplements, exercises, weekPlan, templates,
     mealTypes, mealTags, qualityLabels, foods, cardioTypes, cardioIntensities,
-    badges, program, idealDay, priorities, keyFoods, supplementGuide, healthNotes, notes, signalCategory,
+    reminders, badges, program, idealDay, priorities, keyFoods, supplementGuide, healthNotes, notes, signalCategory,
   };
 });

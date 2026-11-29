@@ -663,3 +663,12 @@ tr.hl td { background: var(--accent-soft); }
 .badge .b-desc { font-size: 10.5px; color: var(--text-2); line-height: 1.25; }
 .badge .b-date { font-size: 10.5px; color: var(--text-2); font-weight: 600; }
 .badge .meter { width: 100%; height: 5px; margin-top: 2px; }
+
+/* ---------- Rappels ---------- */
+.rem-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.rem-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rem-row .chip { flex: none; }
+.rem-row .rem-time { width: auto; min-height: 36px; padding: 4px 8px; font-size: 14px; flex: 0 1 96px; }
+.rem-preview { list-style: none; display: grid; gap: 4px; margin-bottom: 8px; font-size: 13px; }
+.rem-preview li span { display: inline-block; width: 48px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.rem-help { margin-top: 10px; }

@@ -96,6 +96,7 @@
       ui: Object.assign({ theme: 'auto' }, s.ui),
       meta: Object.assign({ lastExport: null, badges: {} }, s.meta),
       reviews: s.reviews && typeof s.reviews === 'object' ? s.reviews : {},
+      reminders: Object.assign(clone(D.reminders), s.reminders),
       days: {},
     };
     for (const [k, d] of Object.entries(s.days || {})) {
@@ -883,7 +884,75 @@
     });
   }
 
+  /* ---------- Rappels : fichier calendrier iCalendar (.ics) ---------- */
+  const ICS_DAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+  function icsEscape(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+
+  // Découpe une ligne en segments de 75 octets max (RFC 5545), sans couper un caractère UTF-8
+  function icsFold(line) {
+    const enc = new TextEncoder();
+    if (enc.encode(line).length <= 75) return line;
+    const parts = [];
+    let cur = '', bytes = 0, limit = 75;
+    for (const ch of line) {
+      const b = enc.encode(ch).length;
+      if (bytes + b > limit) { parts.push(cur); cur = ''; bytes = 0; limit = 74; }
+      cur += ch; bytes += b;
+    }
+    parts.push(cur);
+    return parts.join('\r\n ');
+  }
+
+  function reminderList(state, today) {
+    const r = Object.assign({}, D.reminders, state.reminders);
+    const t = state.targets;
+    const list = [];
+    const daily = (id, time, title, desc, dur) => { if (timeToMin(time) !== null) list.push({ id, time, title, desc, days: null, dur: dur || 10 }); };
+    if (r.wake) daily('wake', t.wake || '07:30', '☀️ Lumière naturelle + grand verre d’eau', '15 à 30 min dehors après le réveil, puis 10 min de marche.');
+    if (r.water) (r.waterTimes || []).forEach((tm, i) => daily('water-' + i, tm, '💧 Bois un grand verre d’eau', 'Objectif : ' + String(t.waterL).replace('.', ',') + ' L aujourd’hui.', 5));
+    if (r.workout) {
+      state.weekPlan.forEach((p, wd) => {
+        if (!p || p.type === 'repos') return;
+        list.push({ id: 'workout-' + ICS_DAYS[wd].toLowerCase(), time: r.workoutTime, title: (p.type === 'cardio' ? '🏃 ' : p.type === 'sport' ? '⚽ ' : '🏋️ ') + (p.label || 'Séance'), desc: 'Séance prévue dans ta semaine type. Note-la dans Look AI après.', days: [wd], dur: 60 });
+      });
+    }
+    const bed = timeToMin(t.bedtime);
+    if (r.screens && bed !== null) daily('screens', hm(bed - 30), '📵 Écrans rangés', 'Lecture, douche, préparation du lendemain. Coucher à ' + t.bedtime + '.', 30);
+    if (r.log) daily('log', r.logTime, '📝 Note ta journée dans Look AI', 'Repas, eau, séance, soins, humeur : 2 minutes.', 5);
+    if (r.review) list.push({ id: 'review', time: r.reviewTime, title: '📅 Bilan de la semaine', desc: 'Ouvre Progrès dans Look AI et écris ta réflexion.', days: [6], dur: 15 });
+    list.sort((a, b) => timeToMin(a.time) - timeToMin(b.time));
+    return list;
+  }
+
+  function buildICS(state, today) {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const dt = (key, time) => key.replace(/-/g, '') + 'T' + time.replace(':', '') + '00';
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Look AI//Rappels//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Look AI'];
+    reminderList(state, today).forEach((ev) => {
+      // Premier jour : demain (ou le prochain jour de la semaine voulu)
+      let start = addDays(today, 1);
+      if (ev.days) { while (!ev.days.includes(weekday(start))) start = addDays(start, 1); }
+      lines.push(
+        'BEGIN:VEVENT',
+        'UID:lookai-' + ev.id + '@look-ai',
+        'DTSTAMP:' + stamp,
+        'DTSTART:' + dt(start, ev.time),
+        'DURATION:PT' + ev.dur + 'M',
+        'RRULE:FREQ=' + (ev.days ? 'WEEKLY;BYDAY=' + ev.days.map((d) => ICS_DAYS[d]).join(',') : 'DAILY'),
+        'SUMMARY:' + icsEscape(ev.title),
+        'DESCRIPTION:' + icsEscape(ev.desc),
+        'TRANSP:TRANSPARENT',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEscape(ev.title), 'TRIGGER:PT0M', 'END:VALARM',
+        'END:VEVENT'
+      );
+    });
+    lines.push('END:VCALENDAR');
+    return lines.map(icsFold).join('\r\n') + '\r\n';
+  }
+
   return {
+    reminderList, buildICS, icsFold,
     badges, badgeMetrics, longestRun,
     insights, weekStart, weekReview, FOCUS_TIPS,
     hrZones, zoneOf, pace,

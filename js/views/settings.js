@@ -53,6 +53,27 @@
       '</div>';
   }
 
+  function remindersCard(st) {
+    const r = st.reminders, t = st.targets;
+    const row = (key, label, extra) => '<div class="rem-row"><button type="button" class="chip" data-action="rem-toggle" data-key="' + key + '" aria-pressed="' + !!r[key] + '">' + label + '</button>' + (extra || '') + '</div>';
+    const time = (key) => '<input type="time" class="rem-time" data-change="rem-time" data-key="' + key + '" value="' + esc(r[key]) + '" aria-label="Heure">';
+    const list = L.reminderList(st, L.dateKey());
+    return '<section class="card"><div class="card-head"><h2>🔔 Rappels</h2><span class="card-meta">' + list.length + ' rappels</span></div>' +
+      '<p class="hint">Les rappels sont ajoutés à l’agenda de ton téléphone : ils sonnent même app fermée, sans compte ni serveur. Choisis-les puis télécharge le fichier.</p>' +
+      '<div class="rem-list">' +
+      row('wake', '☀️ Réveil & lumière', '<span class="muted small">' + esc(t.wake) + '</span>') +
+      row('water', '💧 Eau', (r.waterTimes || []).map((tm, i) => '<input type="time" class="rem-time" data-change="rem-water" data-i="' + i + '" value="' + esc(tm) + '" aria-label="Rappel eau ' + (i + 1) + '">').join('')) +
+      row('workout', '🏋️ Séances prévues', time('workoutTime')) +
+      row('screens', '📵 Écrans rangés', '<span class="muted small">coucher − 30 min</span>') +
+      row('log', '📝 Remplir Look AI', time('logTime')) +
+      row('review', '📅 Bilan du dimanche', time('reviewTime')) +
+      '</div>' +
+      '<details><summary>Aperçu des rappels</summary><ul class="rem-preview">' + list.map((x) => '<li><span>' + esc(x.time) + '</span>' + esc(x.title) + (x.days ? ' <small class="muted">(' + x.days.map((d) => ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'][d]).join(', ') + ')</small>' : '') + '</li>').join('') + '</ul></details>' +
+      '<button type="button" class="btn btn-primary btn-block" data-action="ics"' + (list.length ? '' : ' disabled') + '>📅 Ajouter à mon agenda (.ics)</button>' +
+      '<ul class="checklist small rem-help"><li><strong>iPhone</strong> : ouvre le fichier puis « Ajouter tout ». Crée un calendrier « Look AI » pour pouvoir tout retirer d’un coup.</li><li><strong>Android</strong> : ouvre le fichier téléchargé avec Google Agenda.</li><li>Tu changes tes horaires ? Supprime l’ancien calendrier, puis réimporte.</li></ul>' +
+      '</section>';
+  }
+
   function render(root) {
     const st = LA.store.state;
     const p = st.profile, t = st.targets;
@@ -91,6 +112,7 @@
       })[pl.id] + '</li>').join('') +
       '<li>Une donnée non renseignée compte 0. Une journée est « validée » à partir de ' + L.VALID + '/100.</li></ul></details></section>' +
 
+      remindersCard(st) +
       '<section class="card"><div class="card-head"><h2>🧩 Mes listes</h2></div>' +
       listEditor('hygiene', '🧴 Routine hygiène & soins', 'Classe chaque soin au matin, au soir ou dans la journée.', true) +
       listEditor('habits', '✅ Habitudes', null, false) +
@@ -144,6 +166,26 @@
     LA.ui.toast('Objectif enregistré');
     refreshNeeds();
   });
+  on('click', 'rem-toggle', (el) => {
+    const k = el.dataset.key;
+    LA.store.update((s) => { s.reminders[k] = !s.reminders[k]; });
+    LA.app.rerender({ keepScroll: true });
+  });
+  on('change', 'rem-time', (el) => {
+    if (!/^\d{2}:\d{2}$/.test(el.value)) return;
+    LA.store.update((s) => { s.reminders[el.dataset.key] = el.value; });
+    LA.app.rerender({ keepScroll: true });
+  });
+  on('change', 'rem-water', (el) => {
+    if (!/^\d{2}:\d{2}$/.test(el.value)) return;
+    LA.store.update((s) => { s.reminders.waterTimes[Number(el.dataset.i)] = el.value; });
+    LA.app.rerender({ keepScroll: true });
+  });
+  on('click', 'ics', () => {
+    LA.ui.download('look-ai-rappels.ics', L.buildICS(LA.store.state, L.dateKey()), 'text/calendar;charset=utf-8');
+    LA.ui.toast('Fichier calendrier téléchargé : ouvre-le pour ajouter les rappels');
+  });
+
   on('submit', 'li-add', (form) => {
     const list = form.dataset.list;
     const label = form.elements.label.value.trim();
