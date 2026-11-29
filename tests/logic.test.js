@@ -1,0 +1,201 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('../js/logic.js');
+const Demo = require('../js/demo.js');
+
+const MONDAY = '2026-11-23'; // lundi (Push dans la semaine type par défaut)
+const SUNDAY = '2026-11-29'; // dimanche (repos)
+
+function perfectDay(st) {
+  const d = L.emptyDay();
+  d.sleep = { bed: '23:00', wake: '07:30', quality: 10 };
+  d.waterMl = 3000;
+  d.meals = [1, 2, 3, 4].map((i) => ({ id: 'm' + i, type: 'Repas', time: '1' + i + ':00', quality: 5, protein: 40, tags: [] }));
+  d.workouts = [{ id: 'w1', kind: 'muscu', name: 'Push', duration: 60, exercises: [{ name: 'Développé couché', sets: [{ reps: 8, kg: 80 }] }] }];
+  d.steps = 12000;
+  st.hygiene.forEach((h) => { d.hygiene[h.id] = true; });
+  st.habits.forEach((h) => { d.habits[h.id] = true; });
+  st.supplements.forEach((s) => { d.supplements[s.id] = true; });
+  d.mind = { deepWork: 120, reading: 30, learning: 60, meditation: 15, mood: 5, energy: 5, stress: 1 };
+  return d;
+}
+
+function freshState() {
+  const st = L.normalizeState(null);
+  st.profile.weightKg = 75;
+  return st;
+}
+
+test('dates : clés locales, décalages et jour de semaine', () => {
+  assert.equal(L.addDays('2026-02-28', 1), '2026-03-01');
+  assert.equal(L.addDays('2026-01-01', -1), '2025-12-31');
+  assert.equal(L.diffDays('2026-11-01', '2026-11-29'), 28);
+  assert.equal(L.weekday(MONDAY), 0);
+  assert.equal(L.weekday(SUNDAY), 6);
+  assert.deepEqual(L.rangeKeys('2026-11-29', 3), ['2026-11-27', '2026-11-28', '2026-11-29']);
+});
+
+test('sommeil : durée à cheval sur minuit', () => {
+  assert.equal(L.sleepHours({ bed: '23:30', wake: '07:15' }), 7.75);
+  assert.equal(L.sleepHours({ bed: '01:00', wake: '09:00' }), 8);
+  assert.equal(L.sleepHours({ bed: '', wake: '07:00' }), null);
+  assert.equal(L.circDiff(L.timeToMin('23:00'), L.timeToMin('00:30')), 90);
+});
+
+test('score : journée vide = 0, journée parfaite = 100', () => {
+  const st = freshState();
+  assert.deepEqual(L.dayScore(st, MONDAY).total, 0);
+  assert.equal(L.dayScore(st, MONDAY).logged, false);
+  st.days[MONDAY] = perfectDay(st);
+  const s = L.dayScore(st, MONDAY);
+  assert.equal(s.total, 100);
+  for (const v of Object.values(s.pillars)) assert.ok(v <= 1 && v >= 0);
+});
+
+test('score : dépasser les objectifs ne dépasse pas 100, et un manque fait baisser', () => {
+  const st = freshState();
+  const d = perfectDay(st);
+  d.waterMl = 9000; d.steps = 40000;
+  st.days[MONDAY] = d;
+  assert.equal(L.dayScore(st, MONDAY).total, 100);
+  d.waterMl = 1250; // moitié de l'objectif 2,5 L
+  const s = L.dayScore(st, MONDAY);
+  assert.equal(Math.round(s.pillars.water * 100), 50);
+  assert.equal(s.total, 95);
+});
+
+test('score : le repos programmé compte comme séance faite', () => {
+  const st = freshState();
+  const d = perfectDay(st);
+  d.workouts = [];
+  st.days[SUNDAY] = d;
+  st.days[MONDAY] = L.clone(d);
+  assert.equal(L.pillarScores(st, SUNDAY).activity, 1);
+  assert.ok(L.pillarScores(st, MONDAY).activity < 0.5);
+});
+
+test('score : un objectif à 0 désactive le critère', () => {
+  const st = freshState();
+  const d = perfectDay(st);
+  d.steps = null;
+  st.days[MONDAY] = d;
+  assert.ok(L.pillarScores(st, MONDAY).activity < 1);
+  st.targets.steps = 0;
+  assert.equal(L.pillarScores(st, MONDAY).activity, 1);
+});
+
+test('protéines : objectif = dernier poids × g/kg', () => {
+  const st = freshState();
+  assert.equal(L.proteinTarget(st, MONDAY), 135); // 75 × 1,8
+  st.days['2026-11-20'] = Object.assign(L.emptyDay(), { body: { weight: 80, waist: null } });
+  assert.equal(L.proteinTarget(st, MONDAY), 144);
+  assert.equal(L.proteinTarget(st, '2026-11-19'), 135); // le poids futur n'est pas utilisé
+});
+
+test('séries : jours validés consécutifs', () => {
+  const st = freshState();
+  ['2026-11-26', '2026-11-27', '2026-11-28'].forEach((k) => { st.days[k] = perfectDay(st); });
+  st.days['2026-11-20'] = perfectDay(st);
+  const s = L.streaks(st, SUNDAY);
+  assert.equal(s.current, 3); // aujourd'hui pas encore validé : la série vient d'hier
+  assert.equal(s.best, 3);
+});
+
+test('force : 1RM estimé, historique, dernière perf et records', () => {
+  assert.equal(L.e1rm(100, 1), 100);
+  assert.equal(L.e1rm(80, 8), 101.3);
+  assert.equal(L.e1rm(0, 10), 0);
+  const st = freshState();
+  const mk = (kg) => ({ id: 'w' + kg, kind: 'muscu', name: 'Push', duration: 60, exercises: [{ name: 'Développé couché', sets: [{ reps: 8, kg }, { reps: 6, kg }] }] });
+  st.days['2026-11-02'] = Object.assign(L.emptyDay(), { workouts: [mk(70)] });
+  st.days['2026-11-09'] = Object.assign(L.emptyDay(), { workouts: [mk(75)] });
+  const h = L.exerciseHistory(st, 'développé couché');
+  assert.equal(h.length, 2);
+  assert.equal(h[1].best.kg, 75);
+  assert.equal(h[1].best.reps, 8);
+  assert.equal(L.lastPerformance(st, 'Développé couché', '2026-11-05').key, '2026-11-02');
+  const pr = L.personalRecords(st)[0];
+  assert.equal(pr.name, 'Développé couché');
+  assert.equal(pr.best.key, '2026-11-09');
+  assert.equal(L.lastWorkoutByName(st, 'push', '2026-11-30').key, '2026-11-09');
+  assert.equal(L.findTemplate(st, 'Push').name, 'Push');
+  assert.equal(L.findTemplate(st, 'Jambes lourdes').name, 'Jambes');
+});
+
+test('relâchement : rien pour un nouvel utilisateur', () => {
+  assert.deepEqual(L.detectSlack(freshState(), SUNDAY, 10), []);
+});
+
+test('relâchement : jours sans suivi, nuits courtes, pas de séance', () => {
+  const st = freshState();
+  st.days['2026-11-20'] = perfectDay(st);
+  let ids = L.detectSlack(st, SUNDAY, 10).map((s) => s.id);
+  assert.ok(ids.includes('nolog'));
+  assert.ok(ids.includes('training'));
+
+  const st2 = freshState();
+  ['2026-11-27', '2026-11-28', SUNDAY].forEach((k) => {
+    const d = perfectDay(st2);
+    d.sleep = { bed: '01:30', wake: '07:00', quality: 4 };
+    st2.days[k] = d;
+  });
+  ids = L.detectSlack(st2, SUNDAY, 10).map((s) => s.id);
+  assert.ok(ids.includes('sleep'));
+  assert.ok(!ids.includes('nolog'));
+});
+
+test('relâchement : eau basse et repas de mauvaise qualité', () => {
+  const st = freshState();
+  ['2026-11-26', '2026-11-27', '2026-11-28'].forEach((k) => {
+    const d = perfectDay(st);
+    d.waterMl = 500;
+    d.meals[0].quality = 1;
+    st.days[k] = d;
+  });
+  const ids = L.detectSlack(st, SUNDAY, 10).map((s) => s.id);
+  assert.ok(ids.includes('water'));
+  assert.ok(ids.includes('junk'));
+});
+
+test('notes : choix déterministe, notes perso prioritaires', () => {
+  const st = freshState();
+  const a = L.pickNote(st, SUNDAY, 'sommeil', 0);
+  const b = L.pickNote(st, SUNDAY, 'sommeil', 0);
+  assert.deepEqual(a, b);
+  assert.equal(a.mine, false);
+  st.notes = [{ id: 'n1', text: 'Ma note', pinned: true }];
+  const picks = Array.from({ length: 40 }, (_, i) => L.pickNote(st, SUNDAY, 'sommeil', i));
+  const mine = picks.filter((p) => p.mine).length;
+  assert.ok(mine > 10 && mine < 40, 'mélange notes perso et notes de l’app (' + mine + ')');
+});
+
+test('agrégation hebdomadaire (semaines commençant le lundi)', () => {
+  const keys = L.rangeKeys('2026-11-29', 14); // lun 16 → dim 29
+  const vals = keys.map((_, i) => (i < 7 ? 2 : 4));
+  const w = L.weeklyBuckets(keys, vals);
+  assert.deepEqual(w.labels, ['2026-11-16', '2026-11-23']);
+  assert.deepEqual(w.values, [2, 4]);
+});
+
+test('normalisation : données corrompues ou partielles', () => {
+  const st = L.normalizeState({ days: { 'pas-une-date': {}, '2026-11-29': { waterMl: 'x', meals: 'non' } }, targets: { waterL: 3 } });
+  assert.deepEqual(Object.keys(st.days), ['2026-11-29']);
+  assert.equal(st.days['2026-11-29'].waterMl, 0);
+  assert.deepEqual(st.days['2026-11-29'].meals, []);
+  assert.equal(st.targets.waterL, 3);
+  assert.equal(st.targets.sleepH, 8);
+  assert.equal(st.weekPlan.length, 7);
+  assert.ok(L.isDayEmpty(st.days['2026-11-29']));
+});
+
+test('démo : la progression est visible et le relâchement final est détecté', () => {
+  const st = Demo.generate(SUNDAY, 70);
+  const keys = Object.keys(st.days).sort();
+  assert.ok(keys.length > 55);
+  const avgScore = (ks) => L.avg(ks.map((k) => L.dayScore(st, k).total));
+  const first = avgScore(L.rangeKeys(L.addDays(SUNDAY, -56), 14).filter((k) => st.days[k]));
+  const last = avgScore(L.rangeKeys(L.addDays(SUNDAY, -4), 14).filter((k) => st.days[k]));
+  assert.ok(last > first + 10, 'score début ' + first + ' → fin ' + last);
+  assert.ok(L.detectSlack(st, SUNDAY, 10).length > 0);
+  assert.ok(L.personalRecords(st).length >= 5);
+});
