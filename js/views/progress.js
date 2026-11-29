@@ -6,6 +6,45 @@
   const L = LA.logic, D = LA.defaults;
 
   let range = 30;
+  let weekOffset = 0; // 0 = semaine en cours, −1 = semaine précédente…
+
+  function reviewCard(st, today) {
+    const ws = L.addDays(L.weekStart(today), weekOffset * 7);
+    // Le dimanche soir, la journée compte déjà dans le bilan (comme l'invitation de l'écran du jour)
+    const sundayEvening = L.weekday(today) === 6 && new Date().getHours() >= 17;
+    const r = L.weekReview(st, ws, sundayEvening ? L.addDays(today, 1) : today);
+    const pct = (v) => (L.isNum(v) ? Math.round(v * 100) : null);
+    const title = weekOffset === 0 ? 'Cette semaine' : weekOffset === -1 ? 'Semaine dernière' : 'Semaine du ' + fmt.dateShort(r.start);
+    let h = '<section class="card review-card"><div class="card-head"><h2>📅 Bilan de la semaine</h2>' +
+      '<div class="week-nav"><button type="button" class="icon-btn sm" data-action="week-prev" aria-label="Semaine précédente">‹</button>' +
+      '<button type="button" class="icon-btn sm" data-action="week-next" aria-label="Semaine suivante"' + (weekOffset >= 0 ? ' disabled' : '') + '>›</button></div></div>' +
+      '<p class="chart-sub">' + title + ' · du ' + fmt.dateShort(r.start) + ' au ' + fmt.dateShort(r.end) + (r.partial ? ' · en cours, aujourd’hui non compté' : '') + '</p>';
+    if (!r.cur.logged) return h + '<p class="empty">' + (r.partial && !r.counted ? 'La semaine commence : le bilan se remplit à partir de demain.' : 'Aucune journée renseignée cette semaine.') + '</p></section>';
+    h += '<div class="tiles tiles-3">' +
+      tile('Score moyen', Math.round(r.cur.score) + '<small>/100</small>', delta(r.cur.score, r.prev.score, { unit: ' pts' })) +
+      tile('Jours validés', r.validated + '<small>/' + r.counted + '</small>', r.cur.logged + ' jours suivis') +
+      tile('Séances', (r.cur.muscu + r.cur.cardio) + '', r.cur.muscu + '/' + st.targets.muscuWeek + ' muscu · ' + r.cur.cardio + '/' + st.targets.cardioWeek + ' cardio') +
+      '</div><ul class="review-list">';
+    if (r.best) h += '<li><span class="rv-icon" aria-hidden="true">🏅</span><div><strong>Point fort : ' + esc(r.best.label) + ' (' + pct(r.best.v) + '\u00a0%)</strong></div></li>';
+    if (r.bestDay) h += '<li><span class="rv-icon" aria-hidden="true">⭐</span><div><strong>Meilleure journée : ' + esc(fmt.dateMed(r.bestDay.key)) + ' (' + r.bestDay.score + '/100)</strong></div></li>';
+    if (r.prs.length) h += '<li><span class="rv-icon" aria-hidden="true">🏆</span><div><strong>' + fmt.plural(r.prs.length, 'record', 'records') + ' battu' + (r.prs.length > 1 ? 's' : '') + '</strong><span>' + r.prs.map((x) => esc(x.name) + ' ' + (x.bodyweight ? x.value + ' reps' : fmt.num(x.value, 1) + ' kg')).join(' · ') + '</span></div></li>';
+    if (r.wins.length) h += '<li><span class="rv-icon" aria-hidden="true">✨</span><div><strong>Tes victoires</strong><span>' + r.wins.map(esc).join(' · ') + '</span></div></li>';
+    if (r.weakest) h += '<li class="focus"><span class="rv-icon" aria-hidden="true">🎯</span><div><strong>Focus de la semaine prochaine : ' + esc(r.weakest.label) + ' (' + pct(r.weakest.v) + '\u00a0%)</strong><span>' + esc(r.focus) + '</span></div></li>';
+    h += '</ul><label class="field"><span>Ma réflexion de la semaine</span><textarea rows="2" data-input="review" data-week="' + r.start + '" placeholder="Ce qui a marché, ce que je change la semaine prochaine…">' + esc(r.note) + '</textarea></label></section>';
+    return h;
+  }
+
+  function insightsCard(st, today) {
+    const ins = L.insights(st, today, 60);
+    let h = '<section class="card"><div class="card-head"><h2>💡 Ce qui marche pour toi</h2><span class="card-meta">60 j</span></div>';
+    if (!ins.ready) return h + '<p class="hint">Encore ' + (10 - ins.logged) + ' jour' + (10 - ins.logged > 1 ? 's' : '') + ' de suivi pour que l’app repère tes tendances personnelles (sommeil, énergie, écrans, entraînement…).</p></section>';
+    h += '<ul class="review-list">';
+    if (ins.lever) h += '<li class="focus"><span class="rv-icon" aria-hidden="true">' + ins.lever.icon + '</span><div><strong>Ton plus gros levier : ' + esc(ins.lever.label) + ' (' + Math.round(ins.lever.v * 100) + '\u00a0%)</strong><span>C’est là que tu gagnes le plus de points. ' + esc(L.FOCUS_TIPS[ins.lever.id]) + '</span></div></li>';
+    ins.items.forEach((x) => { h += '<li><span class="rv-icon" aria-hidden="true">' + x.icon + '</span><div><span class="rv-text">' + esc(x.text) + '</span></div></li>'; });
+    if (ins.weekdays) h += '<li><span class="rv-icon" aria-hidden="true">📆</span><div><span class="rv-text">Ton meilleur jour est le ' + ins.weekdays.best + ' (' + ins.weekdays.bestAvg + '/100), le plus difficile le ' + ins.weekdays.worst + ' (' + ins.weekdays.worstAvg + '/100). Prépare-le la veille.</span></div></li>';
+    if (!ins.items.length && !ins.weekdays) h += '<li><span class="rv-icon" aria-hidden="true">🔎</span><div><span class="rv-text">Pas encore de tendance nette. Continue à noter ton énergie, ton humeur et la qualité de ton sommeil.</span></div></li>';
+    return h + '</ul><p class="hint">Ce sont des corrélations dans tes propres données, pas des preuves : utilise-les comme pistes.</p></section>';
+  }
   let exercise = null;
   const RANGES = [[7, '7 j'], [30, '30 j'], [90, '90 j'], [365, '1 an']];
   const C1 = 'var(--s1)', C2 = 'var(--s2)', C3 = 'var(--s3)';
@@ -62,6 +101,7 @@
     const per = weekly ? ' · moyenne par semaine' : '';
 
     let h = '<header class="top top-simple"><div class="top-title"><span class="eyebrow">Évolution</span><span class="h1">Progrès</span></div></header>' +
+      (hasAny ? reviewCard(st, today) + insightsCard(st, today) + '<h2 class="group-title">📈 Courbes</h2>' : '') +
       '<div class="filters" role="group" aria-label="Période">' + RANGES.map(([n, l]) => '<button type="button" class="chip" data-action="range" data-value="' + n + '" aria-pressed="' + (range === n) + '">' + l + '</button>').join('') + '</div>';
 
     if (!hasAny) {
@@ -209,8 +249,17 @@
     root.querySelectorAll('[data-chart]').forEach((el) => LA.charts.mount(el, charts[Number(el.dataset.chart)]));
   }
 
-  on('click', 'range', (el) => { range = Number(el.dataset.value); LA.app.rerender(); });
+  on('click', 'range', (el) => { range = Number(el.dataset.value); LA.app.rerender({ keepScroll: true }); });
+  on('click', 'week-prev', () => { weekOffset--; LA.app.rerender({ keepScroll: true }); });
+  on('click', 'week-next', () => { if (weekOffset < 0) weekOffset++; LA.app.rerender({ keepScroll: true }); });
+  on('input', 'review', (el) => {
+    const st = LA.store.state;
+    if (el.value.trim()) st.reviews[el.dataset.week] = el.value; else delete st.reviews[el.dataset.week];
+    LA.store.saveSoon();
+  });
   on('change', 'exercise', (el) => { exercise = el.value; LA.app.rerender({ keepScroll: true }); });
+
+  on('click', 'open-review', (el) => { weekOffset = Number(el.dataset.offset) || 0; LA.app.go('progress'); });
 
   LA.views.progress = { title: 'Progrès', render };
 })();

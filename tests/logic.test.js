@@ -278,3 +278,46 @@ test('cardio : zones de fréquence cardiaque et allure', () => {
   assert.equal(L.pace(25.5, 5), '5:06');
   assert.equal(L.pace(30, 0), null);
 });
+
+test('analyses : tendances personnelles et levier principal', () => {
+  const st = freshState();
+  assert.equal(L.insights(st, SUNDAY).ready, false);
+  // 30 jours : une nuit sur deux courte, avec une énergie plus basse ces jours-là
+  for (let i = 0; i < 30; i++) {
+    const k = L.addDays(SUNDAY, -i);
+    const d = perfectDay(st);
+    const short = i % 2 === 0;
+    d.sleep = short ? { bed: '01:30', wake: '07:00', quality: 5 } : { bed: '23:00', wake: '07:30', quality: 8 };
+    d.mind.energy = short ? 2 : 4;
+    d.waterMl = 1000; // l'eau reste le point faible
+    st.days[k] = d;
+  }
+  const ins = L.insights(st, SUNDAY, 60);
+  assert.equal(ins.ready, true);
+  const se = ins.items.find((x) => x.id === 'sleep-energy');
+  assert.ok(se, 'la relation sommeil → énergie est détectée');
+  assert.equal(se.res.a, 4);
+  assert.equal(se.res.b, 2);
+  assert.match(se.text, /4\/5.*2\/5/);
+  assert.ok(['water', 'sleep'].includes(ins.lever.id));
+});
+
+test('bilan de la semaine : semaine lundi → dimanche, records et focus', () => {
+  const st = freshState();
+  const ws = L.weekStart(SUNDAY);
+  assert.equal(ws, MONDAY);
+  const mk = (kg) => ({ id: 'w' + kg, kind: 'muscu', name: 'Push', duration: 60, exercises: [{ name: 'Squat', sets: [{ reps: 5, kg }] }] });
+  st.days['2026-11-16'] = Object.assign(perfectDay(st), { workouts: [mk(100)] });
+  st.days['2026-11-25'] = Object.assign(perfectDay(st), { workouts: [mk(105)], win: 'Record au squat' });
+  const d = perfectDay(st); d.waterMl = 0;
+  st.days['2026-11-26'] = d;
+  const r = L.weekReview(st, ws);
+  assert.equal(r.end, SUNDAY);
+  assert.equal(r.cur.logged, 2);
+  assert.equal(r.validated, 2);
+  assert.equal(r.prs.length, 1);
+  assert.equal(r.prs[0].name, 'Squat');
+  assert.deepEqual(r.wins, ['Record au squat']);
+  assert.equal(r.weakest.id, 'water');
+  assert.ok(r.focus.length > 10);
+});

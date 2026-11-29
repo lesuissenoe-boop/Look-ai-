@@ -636,3 +636,19 @@ tr.hl td { background: var(--accent-soft); }
 .seg-kinds button { display: grid; justify-items: center; gap: 0; padding: 6px 2px; line-height: 1.2; min-height: 50px; }
 .seg-kinds button span { font-size: 18px; }
 .seg-kinds button small { font-size: 12px; font-weight: 700; }
+
+/* ---------- Bilan & analyses ---------- */
+.tiles-3 { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles-3 .tile { background: var(--surface-2); border: 0; padding: 10px; }
+.tiles-3 .tile-value { font-size: 22px; }
+.week-nav { display: flex; gap: 6px; }
+.review-list { list-style: none; display: grid; gap: 10px; margin: 4px 0 12px; }
+.review-list li { display: flex; gap: 10px; align-items: flex-start; }
+.review-list li > div { display: grid; gap: 2px; min-width: 0; }
+.review-list li span:not(.rv-icon) { font-size: 13px; color: var(--text-2); }
+.review-list li .rv-text { font-size: 14px; color: var(--text); }
+.review-list li.focus { background: var(--accent-soft); border-radius: 12px; padding: 10px 12px; }
+.rv-icon { flex: none; width: 22px; text-align: center; font-size: 17px; }
+.review-prompt { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-color: var(--accent); }
+.review-prompt > div { display: grid; gap: 2px; }
+@media (max-width: 380px) { .tiles-3 { grid-template-columns: 1fr 1fr; } }

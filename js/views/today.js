@@ -98,6 +98,19 @@
       return h + '</section>';
     },
 
+    review(c) {
+      if (!c.isToday) return '';
+      const wd = L.weekday(c.key), hour = new Date().getHours();
+      let ws = null, offset = 0;
+      if (wd === 6 && hour >= 17) ws = L.weekStart(c.key);
+      else if (wd === 0) { ws = L.addDays(L.weekStart(c.key), -7); offset = -1; }
+      if (!ws || (c.st.reviews || {})[ws]) return '';
+      const r = L.weekReview(c.st, ws, offset === 0 ? null : c.key);
+      if (!r.cur.logged) return '';
+      return '<section class="card review-prompt"><div><strong>📅 Ton bilan de la semaine est prêt</strong><span class="muted small">Score moyen ' + Math.round(r.cur.score) + '/100 · ' + r.validated + ' jour' + (r.validated > 1 ? 's' : '') + ' validé' + (r.validated > 1 ? 's' : '') + (r.weakest ? ' · focus : ' + esc(r.weakest.label) : '') + '</span></div>' +
+        '<button type="button" class="btn btn-soft btn-sm" data-action="open-review" data-offset="' + offset + '">Voir</button></section>';
+    },
+
     plan(c) {
       const p = c.plan;
       const k = KIND[p.type] || KIND.muscu;
@@ -322,7 +335,7 @@
       '<button type="button" class="icon-btn" data-action="day-next" aria-label="Jour suivant"' + (c.key >= today ? ' disabled' : '') + '>›</button>' +
       '</header>' +
       (!c.isToday ? '<div class="center"><button type="button" class="link-btn" data-action="day-today">Revenir à aujourd’hui</button></div>' : '') +
-      out('scorecard', c) + out('alert', c) + out('coach', c) + out('plan', c) +
+      out('scorecard', c) + out('alert', c) + out('review', c) + out('coach', c) + out('plan', c) +
       '<nav class="jump" aria-label="Aller à une section">' + JUMPS.map(([id, l]) => '<button type="button" class="chip chip-sm" data-action="jump" data-target="sec-' + id + '">' + l + '</button>').join('') + '</nav>' +
       sleepSection(c) + waterSection(c) + nutritionSection(c) + trainingSection(c) + hygieneSection(c) + mindSection(c) + habitsSection(c) + bodySection(c) + journalSection(c);
   }

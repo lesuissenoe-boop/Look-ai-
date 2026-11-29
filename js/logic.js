@@ -95,6 +95,7 @@
       notes: Array.isArray(s.notes) ? s.notes.filter((n) => n && typeof n.text === 'string') : [],
       ui: Object.assign({ theme: 'auto' }, s.ui),
       meta: Object.assign({ lastExport: null, badges: {} }, s.meta),
+      reviews: s.reviews && typeof s.reviews === 'object' ? s.reviews : {},
       days: {},
     };
     for (const [k, d] of Object.entries(s.days || {})) {
@@ -679,7 +680,141 @@
     return Math.floor(s / 60) + ':' + pad(s % 60);
   }
 
+  /* ---------- Analyses : ce qui marche pour toi ---------- */
+  const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+
+  // Compare une mesure entre deux groupes de jours. Retourne null si pas assez de données.
+  function compareGroups(rows, inA, inB, metric, minN) {
+    const A = [], B = [];
+    rows.forEach((r) => {
+      const m = metric(r);
+      if (!isNum(m)) return;
+      if (inA(r)) A.push(m); else if (inB(r)) B.push(m);
+    });
+    if (A.length < (minN || 4) || B.length < (minN || 4)) return null;
+    return { a: avg(A), b: avg(B), nA: A.length, nB: B.length, diff: avg(A) - avg(B) };
+  }
+
+  function insights(state, endKey, days) {
+    const t = state.targets;
+    const keys = rangeKeys(endKey, days || 60).filter((k) => state.days[k] && !isDayEmpty(state.days[k]));
+    if (keys.length < 10) return { ready: false, logged: keys.length, items: [] };
+    const rows = keys.map((k) => {
+      const d = state.days[k], prev = state.days[addDays(k, -1)];
+      const tot = dayTotals(state, k, d);
+      const bed = timeToMin(d.sleep.bed), tb = timeToMin(t.bedtime);
+      return {
+        key: k, d, tot, score: dayScore(state, k, d).total,
+        sleepOk: tot.sleepH !== null && tot.sleepH >= t.sleepH - 0.25,
+        sleepLow: tot.sleepH !== null && tot.sleepH < t.sleepH - 0.75,
+        bedDev: bed !== null && tb !== null ? circDiff(bed, tb) : null,
+        screensPrev: prev ? !!(prev.habits || {})['hb-ecrans'] : null,
+        lightPrev: prev ? !!(prev.habits || {})['hb-lumiere'] : null,
+        trained: tot.workouts > 0,
+      };
+    });
+    const f1 = (v) => fmtNum(v, 1);
+    const out = [];
+    const push = (res, item) => { if (res && Math.abs(res.diff) >= item.min) out.push(Object.assign(item, { res, strength: Math.abs(res.diff) / item.scale })); };
+
+    push(compareGroups(rows, (r) => r.sleepOk, (r) => r.sleepLow, (r) => r.tot.energy), {
+      id: 'sleep-energy', icon: '😴', min: 0.3, scale: 4,
+      text: (r) => 'Après une nuit de ' + fmtNum(t.sleepH, 1) + ' h ou plus, ton énergie est de ' + f1(r.a) + '/5, contre ' + f1(r.b) + '/5 après une nuit courte.',
+    });
+    push(compareGroups(rows, (r) => r.sleepOk, (r) => r.sleepLow, (r) => r.d.mind.deepWork), {
+      id: 'sleep-focus', icon: '🧠', min: 10, scale: 90,
+      text: (r) => 'Bien dormi, tu fais en moyenne ' + Math.round(r.a) + ' min de concentration, contre ' + Math.round(r.b) + ' min après une nuit courte.',
+    });
+    push(compareGroups(rows, (r) => r.screensPrev === true, (r) => r.screensPrev === false, (r) => r.tot.sleepQ), {
+      id: 'screens-sleep', icon: '📵', min: 0.4, scale: 10,
+      text: (r) => 'Les soirs où tu réduis les écrans, ta qualité de sommeil monte à ' + f1(r.a) + '/10, contre ' + f1(r.b) + '/10 les autres soirs.',
+    });
+    push(compareGroups(rows, (r) => r.bedDev !== null && r.bedDev <= 30, (r) => r.bedDev !== null && r.bedDev > 60, (r) => r.tot.sleepQ), {
+      id: 'bedtime-sleep', icon: '⏰', min: 0.4, scale: 10,
+      text: (r) => 'Couché à moins de 30 min de ton heure visée, tu notes ton sommeil ' + f1(r.a) + '/10, contre ' + f1(r.b) + '/10 quand tu décales de plus d’une heure.',
+    });
+    push(compareGroups(rows, (r) => r.trained, (r) => !r.trained, (r) => r.tot.mood), {
+      id: 'train-mood', icon: '🏋️', min: 0.25, scale: 4,
+      text: (r) => 'Les jours d’entraînement, ton humeur est de ' + f1(r.a) + '/5, contre ' + f1(r.b) + '/5 les autres jours.',
+    });
+    push(compareGroups(rows, (r) => t.waterL > 0 && r.tot.waterL >= t.waterL * 0.9, (r) => t.waterL > 0 && r.tot.waterL < t.waterL * 0.6, (r) => r.tot.energy), {
+      id: 'water-energy', icon: '💧', min: 0.3, scale: 4,
+      text: (r) => 'Bien hydraté, ton énergie est de ' + f1(r.a) + '/5, contre ' + f1(r.b) + '/5 quand tu bois peu.',
+    });
+    push(compareGroups(rows, (r) => r.tot.mealQuality !== null && r.tot.mealQuality >= 4, (r) => r.tot.mealQuality !== null && r.tot.mealQuality <= 3, (r) => r.tot.energy), {
+      id: 'food-energy', icon: '🥗', min: 0.3, scale: 4,
+      text: (r) => 'Les jours où tu manges bien (4/5 et plus), ton énergie est de ' + f1(r.a) + '/5, contre ' + f1(r.b) + '/5.',
+    });
+    push(compareGroups(rows, (r) => r.lightPrev === true, (r) => r.lightPrev === false, (r) => r.tot.sleepQ), {
+      id: 'light-sleep', icon: '☀️', min: 0.4, scale: 10,
+      text: (r) => 'Après une journée avec lumière naturelle le matin, ton sommeil est noté ' + f1(r.a) + '/10, contre ' + f1(r.b) + '/10.',
+    });
+    out.forEach((x) => { x.positive = x.res.diff > 0; x.text = x.text(x.res); });
+    out.sort((a, b) => b.strength - a.strength);
+
+    // Meilleur et pire jour de la semaine
+    const byWd = [0, 1, 2, 3, 4, 5, 6].map((w) => rows.filter((r) => weekday(r.key) === w).map((r) => r.score));
+    const wd = byWd.map((v, i) => ({ i, n: v.length, avg: avg(v) })).filter((x) => x.n >= 2);
+    let weekdays = null;
+    if (wd.length >= 5) {
+      wd.sort((a, b) => b.avg - a.avg);
+      const best = wd[0], worst = wd[wd.length - 1];
+      if (best.avg - worst.avg >= 5) weekdays = { best: WEEKDAYS[best.i], bestAvg: Math.round(best.avg), worst: WEEKDAYS[worst.i], worstAvg: Math.round(worst.avg) };
+    }
+    // Pilier le plus faible
+    const ps = periodStats(state, keys);
+    const pil = D.pillars.filter((p) => isNum(ps.pillars[p.id])).map((p) => ({ id: p.id, label: p.label, icon: p.icon, v: ps.pillars[p.id], weight: p.weight }));
+    // Le levier = le pilier où il y a le plus de points à gagner (manque × poids)
+    pil.sort((a, b) => (1 - b.v) * b.weight - (1 - a.v) * a.weight);
+    return { ready: true, logged: keys.length, items: out.slice(0, 4), weekdays, lever: pil[0] || null };
+  }
+
+  /* ---------- Bilan de la semaine ---------- */
+  const FOCUS_TIPS = {
+    sleep: 'Couche-toi et lève-toi à la même heure 7 jours sur 7, écrans rangés 30 min avant.',
+    nutrition: 'Prépare tes repas à l’avance et mets une source de protéines dans chacun.',
+    water: 'Garde une gourde de 1 L sous les yeux et remplis-la 2 à 3 fois par jour.',
+    activity: 'Note tes séances dans ton agenda comme des rendez-vous et marche 10 min après les repas.',
+    hygiene: 'Accroche ta routine à un geste existant : les soins juste après le brossage de dents.',
+    mind: 'Bloque chaque matin un créneau de 60 à 90 min sans téléphone.',
+    habits: 'Prends tes compléments au même moment chaque jour, par exemple au petit-déjeuner.',
+  };
+
+  function weekStart(key) { return addDays(key, -weekday(key)); }
+
+  // `today` (optionnel) : la journée en cours et les jours futurs sont exclus du bilan
+  function weekReview(state, ws, today) {
+    const keys = rangeKeys(addDays(ws, 6), 7);
+    const prevKeys = rangeKeys(addDays(ws, -1), 7);
+    const counted = today ? keys.filter((k) => k < today) : keys;
+    const cur = periodStats(state, counted), prev = periodStats(state, prevKeys);
+    const partial = counted.length < 7;
+    const scored = counted.filter((k) => state.days[k] && !isDayEmpty(state.days[k])).map((k) => ({ key: k, score: dayScore(state, k).total }));
+    scored.sort((a, b) => b.score - a.score);
+    const pil = D.pillars.filter((p) => isNum(cur.pillars[p.id])).map((p) => ({ id: p.id, label: p.label, icon: p.icon, v: cur.pillars[p.id], prev: prev.pillars[p.id], weight: p.weight }));
+    const best = pil.slice().sort((a, b) => b.v - a.v)[0] || null;
+    const weakest = pil.slice().sort((a, b) => (1 - b.v) * b.weight - (1 - a.v) * a.weight)[0] || null;
+    const prs = [];
+    trainedExercises(state).forEach((name) => {
+      const h = exerciseHistory(state, name);
+      const before = h.filter((x) => x.key < ws).reduce((m, x) => Math.max(m, x.e1rm || x.maxReps), 0);
+      const inWeek = h.filter((x) => x.key >= ws && x.key <= keys[6]);
+      const top = inWeek.reduce((m, x) => Math.max(m, x.e1rm || x.maxReps), 0);
+      if (before > 0 && top > before) prs.push({ name, value: top, bodyweight: !inWeek.some((x) => x.e1rm) });
+    });
+    const wins = keys.map((k) => state.days[k] && state.days[k].win).filter((w) => w && w.trim());
+    return {
+      start: ws, end: keys[6], keys, cur, prev, partial, counted: counted.length,
+      validated: scored.filter((s) => s.score >= VALID).length,
+      bestDay: scored[0] || null, best, weakest,
+      focus: weakest ? FOCUS_TIPS[weakest.id] : null,
+      prs, wins,
+      note: (state.reviews && state.reviews[ws]) || '',
+    };
+  }
+
   return {
+    insights, weekStart, weekReview, FOCUS_TIPS,
     hrZones, zoneOf, pace,
     energyNeeds, weightTrend, nutritionAdvice, proteinIdeas, dailyCoach,
     clone, clamp01, avg, sum, isNum,
