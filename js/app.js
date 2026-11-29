@@ -76,6 +76,25 @@
   if (LA.welcome && LA.welcome.shouldShow(LA.store.state) && current === 'today') setTimeout(LA.welcome.open, 300);
   if (LA.mindtools) LA.mindtools.resume();
 
+  // Raccourcis de l'icône (Android) : ./?a=water|meal|workout|focus
+  (function shortcut() {
+    const a = new URLSearchParams(location.search).get('a');
+    if (!a) return;
+    history.replaceState(null, '', location.pathname + '#today');
+    if (LA.welcome && LA.welcome.shouldShow(LA.store.state)) return;
+    const today = LA.logic.dateKey();
+    if (current !== 'today') go('today');
+    setTimeout(() => {
+      if (a === 'water') {
+        LA.store.editDay(today, (d) => { d.waterMl = (d.waterMl || 0) + 250; });
+        rerender();
+        LA.ui.toast('💧 +25 cl : ' + LA.ui.fmt.num(LA.store.getDay(today).waterMl / 1000, 2) + ' L aujourd’hui');
+      } else if (a === 'meal') LA.sheets.meal(today, null);
+      else if (a === 'workout') LA.sheets.workout(today, null, { plan: true });
+      else if (a === 'focus' && LA.mindtools) LA.mindtools.openFocus();
+    }, 200);
+  })();
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && current === 'today' && LA.views.today.onVisible) LA.views.today.onVisible();
   });

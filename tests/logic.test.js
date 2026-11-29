@@ -390,3 +390,30 @@ test('cache : invalidation par jour et par réglage', () => {
     L.enableCache(false);
   }
 });
+
+test('dette de sommeil sur 7 jours', () => {
+  const st = freshState();
+  assert.equal(L.sleepDebt(st, SUNDAY), null);
+  st.days[SUNDAY] = Object.assign(L.emptyDay(), { sleep: { bed: '00:30', wake: '07:00', quality: 6 } }); // 6,5 h → 1,5 h
+  st.days['2026-11-28'] = Object.assign(L.emptyDay(), { sleep: { bed: '23:00', wake: '08:00', quality: 8 } }); // 9 h → 0
+  st.days['2026-11-27'] = Object.assign(L.emptyDay(), { sleep: { bed: '01:00', wake: '08:00', quality: 6 } }); // 7 h → 1 h
+  st.days['2026-11-20'] = Object.assign(L.emptyDay(), { sleep: { bed: '03:00', wake: '07:00', quality: 3 } }); // hors fenêtre
+  assert.deepEqual(L.sleepDebt(st, SUNDAY), { hours: 2.5, nights: 3 });
+});
+
+test('export CSV : en-têtes, décimales et échappement', () => {
+  const st = freshState();
+  const d = perfectDay(st);
+  d.journal = 'Bonne journée ; "top"\nlignes';
+  d.body.weight = 72.5;
+  st.days[MONDAY] = d;
+  const csv = L.buildCSV(st);
+  assert.ok(csv.startsWith('﻿date;score;sommeil_h'));
+  const lines = csv.replace('﻿', '').split('\r\n');
+  assert.equal(lines.length, 3); // en-tête + 1 jour + fin
+  const head = lines[0].split(';');
+  assert.equal(head.length, 27);
+  assert.ok(lines[1].startsWith('2026-11-23;100;8,5;10;3;4;160'));
+  assert.ok(lines[1].includes(';72,5;'));
+  assert.ok(lines[1].endsWith('"Bonne journée ; ""top""\nlignes"'));
+});

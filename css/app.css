@@ -751,3 +751,5 @@ tr.hl td { background: var(--accent-soft); }
 .breath-circle.big { transform: scale(1); }
 .breath-word { position: relative; font-size: 20px; font-weight: 800; color: var(--text); text-shadow: 0 1px 8px var(--surface); }
 @media (prefers-reduced-motion: reduce) { .breath-circle { transition: none !important; } }
+.debt { margin: 10px 0 0; }
+.debt.ok { color: var(--good-text); }

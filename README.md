@@ -25,6 +25,13 @@ Le besoin calorique est calculé avec la formule de Mifflin-St Jeor, multiplié 
 - Un **minuteur de repos** (1:00 à 3:00) vibre et sonne à la fin.
 - En cardio, l’allure et la vitesse se calculent pendant la saisie, et ta fréquence cardiaque moyenne est classée dans ta zone (zone 2 personnalisée).
 
+### Outils mentaux
+- **Bloc de concentration** de 25, 45, 60 ou 90 min. Il continue même si l’app est fermée et ajoute ses minutes au deep work du jour.
+- **Respiration guidée** animée (cohérence cardiaque, respiration carrée, 4-7-8), qui ajoute les minutes de méditation.
+
+### Sommeil
+La carte Sommeil affiche ta **dette de sommeil** sur 7 jours (heures manquantes par rapport à ton objectif).
+
 ### Rappels
 Comme une web-app ne peut pas envoyer de notifications programmées fiables sans serveur, les rappels sont exportés en **fichier agenda (.ics)**. Les événements se répètent et chacun a son alarme : lumière du matin, eau ×3, chaque séance de ta semaine type, écrans rangés 30 min avant le coucher, remplir l’app, bilan du dimanche. Le téléphone les déclenche même app fermée.
 
@@ -68,8 +75,10 @@ Au premier lancement, un écran d’accueil te demande ton profil et peut démar
 
 > Quand une nouvelle version est publiée, un bandeau « Nouvelle version installée » propose de recharger.
 
+Sur **Android**, un appui long sur l’icône de l’app propose des raccourcis : +25 cl d’eau, ajouter un repas, commencer la séance du jour, bloc de concentration.
+
 ## Tes données
-Tout est enregistré dans le stockage local du navigateur, uniquement sur l’appareil. **Exporte une sauvegarde régulièrement** (Réglages → Exporter) : vider les données du navigateur ou changer de téléphone efface tout. L’app te le rappelle au bout de 14 jours sans sauvegarde. L’import restaure une sauvegarde.
+Tout est enregistré dans le stockage local du navigateur, uniquement sur l’appareil. **Exporte une sauvegarde régulièrement** (Réglages → Exporter) : vider les données du navigateur ou changer de téléphone efface tout. L’app te le rappelle au bout de 14 jours sans sauvegarde. L’import restaure une sauvegarde. Un export **CSV** (séparateur « ; », virgule décimale) permet d’ouvrir toutes tes journées dans Excel, Numbers ou Google Sheets.
 
 ## Structure
 
@@ -86,6 +95,7 @@ js/store.js             persistance (localStorage) et invalidation du cache
 js/ui.js                utilitaires d’interface (événements, feuilles, formats)
 js/charts.js            graphiques SVG (dessinés à l’approche de l’écran) avec infobulles et tableaux
 js/timer.js             minuteur de repos
+js/mindtools.js         bloc de concentration et respiration guidée
 js/photos.js            photos de progression (IndexedDB), galerie, comparaison
 js/views/*.js           écrans : today, sheets (repas/séance), progress, program, motivation,
                         settings, welcome (accueil)
@@ -98,7 +108,7 @@ tests/logic.test.js     tests unitaires (node --test)
 npm test
 ```
 
-26 tests couvrent les dates, le sommeil, le score, les séries, la force, le relâchement, les notes, les calories, la tendance du poids, le coach, les zones cardio, les analyses, le bilan hebdomadaire, les succès, le fichier agenda et le cache.
+28 tests couvrent les dates, le sommeil, le score, les séries, la force, le relâchement, les notes, les calories, la tendance du poids, le coach, les zones cardio, les analyses, le bilan hebdomadaire, les succès, le fichier agenda, la dette de sommeil, l’export CSV et le cache.
 
 ---
 

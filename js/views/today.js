@@ -121,6 +121,13 @@
       return '<div class="card plan-card"><div class="plan-left"><span class="plan-icon" aria-hidden="true">' + k.icon + '</span><div><div class="eyebrow">Au programme · ' + esc(fmt.weekdayShort(c.key)) + '</div><strong>' + esc(p.label || k.label) + '</strong></div></div>' + right + '</div>';
     },
 
+    'sleep-debt'(c) {
+      const d = L.sleepDebt(c.st, c.key, 7);
+      if (!d) return '';
+      if (d.hours < 0.5) return '<p class="hint debt ok">💤 Pas de dette de sommeil sur 7 jours.</p>';
+      return '<p class="hint debt">💤 Dette de sommeil sur 7 jours : <strong>' + fmt.hours(d.hours) + '</strong> (' + fmt.plural(d.nights, 'nuit notée', 'nuits notées') + '). Rattrape-la en te couchant plus tôt plutôt qu’en dormant tard.</p>';
+    },
+
     'sleep-meta'(c) {
       const h = c.totals.sleepH;
       return h !== null ? '<strong>' + fmt.hours(h) + '</strong> / ' + fmt.num(c.t.sleepH, 1) + ' h' : 'Objectif ' + fmt.num(c.t.sleepH, 1) + ' h';
@@ -233,7 +240,8 @@
       '<label class="field"><span>Coucher</span><input type="time" data-input="bind" data-path="sleep.bed" value="' + val(s.bed) + '"></label>' +
       '<label class="field"><span>Réveil</span><input type="time" data-input="bind" data-path="sleep.wake" value="' + val(s.wake) + '"></label>' +
       '</div>' +
-      '<div class="field"><span>Qualité ressentie <small class="muted">(1 à 10)</small></span>' + rating('sleep.quality', s.quality, 10, { label: 'Qualité du sommeil' }) + '</div>', c);
+      '<div class="field"><span>Qualité ressentie <small class="muted">(1 à 10)</small></span>' + rating('sleep.quality', s.quality, 10, { label: 'Qualité du sommeil' }) + '</div>' +
+      out('sleep-debt', c), c);
   }
 
   function waterSection(c) {

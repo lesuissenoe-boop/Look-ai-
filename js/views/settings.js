@@ -134,6 +134,7 @@
       '<p class="hint">Tout est stocké uniquement sur cet appareil. Exporte une sauvegarde régulièrement (et avant de changer de téléphone). Les photos de progression ne sont pas incluses dans le fichier.' + (st.meta.lastExport ? ' Dernière sauvegarde : ' + esc(fmt.dateMed(st.meta.lastExport)) + '.' : ' Aucune sauvegarde pour l’instant.') + '</p>' +
       '<div class="btn-col">' +
       '<button type="button" class="btn btn-soft btn-block" data-action="export">⬇️ Exporter une sauvegarde (.json)</button>' +
+      '<button type="button" class="btn btn-ghost btn-block" data-action="export-csv">📊 Exporter pour un tableur (.csv)</button>' +
       '<label class="btn btn-soft btn-block file-like">⬆️ Importer une sauvegarde<input type="file" accept="application/json,.json" data-change="import"></label>' +
       '<button type="button" class="btn btn-ghost btn-block" data-action="demo-load">🧪 Charger des données de démo</button>' +
       '<button type="button" class="btn btn-danger btn-block" data-action="reset">Tout effacer</button>' +
@@ -223,6 +224,11 @@
     LA.ui.toast('Sauvegarde exportée');
     LA.app.rerender({ keepScroll: true });
   });
+  on('click', 'export-csv', () => {
+    LA.ui.download('look-ai-journees-' + L.dateKey() + '.csv', L.buildCSV(LA.store.state), 'text/csv;charset=utf-8');
+    LA.ui.toast('Fichier CSV exporté (ouvrable dans Excel, Numbers ou Google Sheets)');
+  });
+
   on('change', 'import', (el) => {
     const file = el.files && el.files[0];
     if (!file) return;

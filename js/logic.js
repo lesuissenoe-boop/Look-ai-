@@ -990,7 +990,52 @@
     return lines.map(icsFold).join('\r\n') + '\r\n';
   }
 
+  /* ---------- Dette de sommeil ---------- */
+  function sleepDebt(state, key, days) {
+    const t = state.targets.sleepH;
+    if (!(t > 0)) return null;
+    let debt = 0, nights = 0;
+    rangeKeys(key, days || 7).forEach((k) => {
+      const h = state.days[k] ? sleepHours(state.days[k].sleep) : null;
+      if (h === null) return;
+      nights++;
+      debt += Math.max(0, t - h);
+    });
+    return nights ? { hours: Math.round(debt * 100) / 100, nights } : null;
+  }
+
+  /* ---------- Export CSV (séparateur « ; » et virgule décimale, pour Excel / Sheets en français) ---------- */
+  function buildCSV(state) {
+    const cols = [
+      ['date', (k) => k], ['score', (k, t, s) => s.total],
+      ['sommeil_h', (k, t) => t.sleepH], ['qualite_sommeil', (k, t) => t.sleepQ],
+      ['eau_l', (k, t) => t.waterL], ['repas', (k, t) => t.meals], ['proteines_g', (k, t) => t.protein], ['kcal', (k, t) => t.kcal || null],
+      ['qualite_repas', (k, t) => t.mealQuality], ['seances', (k, t) => t.workouts], ['muscu', (k, t) => t.muscu], ['cardio', (k, t) => t.cardio],
+      ['cardio_min', (k, t) => t.cardioMin], ['volume_kg', (k, t) => t.tonnage], ['pas', (k, t) => t.steps], ['hygiene_pct', (k, t) => t.hygienePct],
+      ['deep_work_min', (k, t, s, d) => d.mind.deepWork], ['apprentissage_min', (k, t, s, d) => d.mind.learning],
+      ['lecture_min', (k, t, s, d) => d.mind.reading], ['meditation_min', (k, t, s, d) => d.mind.meditation],
+      ['humeur', (k, t) => t.mood], ['energie', (k, t) => t.energy], ['stress', (k, t) => t.stress],
+      ['poids_kg', (k, t) => t.weight], ['tour_taille_cm', (k, t) => t.waist],
+      ['victoire', (k, t, s, d) => d.win], ['journal', (k, t, s, d) => d.journal],
+    ];
+    const cell = (v) => {
+      if (v === null || v === undefined || v === '') return '';
+      if (typeof v === 'number') return String(v).replace('.', ',');
+      const s = String(v);
+      return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const rows = [cols.map((c) => c[0]).join(';')];
+    Object.keys(state.days).sort().forEach((k) => {
+      const d = state.days[k];
+      if (isDayEmpty(d)) return;
+      const t = dayTotals(state, k), s = dayScore(state, k);
+      rows.push(cols.map((c) => cell(c[1](k, t, s, d))).join(';'));
+    });
+    return '﻿' + rows.join('\r\n') + '\r\n';
+  }
+
   return {
+    sleepDebt, buildCSV,
     enableCache, invalidate,
     reminderList, buildICS, icsFold,
     badges, badgeMetrics, longestRun,
