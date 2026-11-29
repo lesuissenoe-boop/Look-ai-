@@ -7,6 +7,7 @@
   let timer = null;
 
   function load() {
+    LA.logic.enableCache(true);
     let raw = null;
     try {
       raw = localStorage.getItem(KEY);
@@ -42,17 +43,19 @@
     const d = state.days[key] || (state.days[key] = LA.logic.emptyDay());
     fn(d);
     if (LA.logic.isDayEmpty(d)) delete state.days[key];
+    LA.logic.invalidate(key);
     if (opts && opts.soon) saveSoon(); else save();
     return d;
   }
 
-  function update(fn) { fn(state); save(); }
+  function update(fn) { fn(state); LA.logic.invalidate(); save(); }
 
-  function replace(next) { state = LA.logic.normalizeState(next); save(); }
+  function replace(next) { state = LA.logic.normalizeState(next); LA.logic.invalidate(); save(); }
 
   function reset() {
     try { localStorage.removeItem(KEY); } catch (_) { /* ignore */ }
     state = LA.logic.normalizeState(null);
+    LA.logic.invalidate();
     save();
   }
 

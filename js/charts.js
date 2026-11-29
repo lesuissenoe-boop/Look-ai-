@@ -61,7 +61,8 @@
   /* ---------- Courbes & barres ---------- */
   function xy(el, c) {
     const n = c.labels.length;
-    const W = Math.max(240, Math.floor(el.clientWidth || 320));
+    const W = Math.max(240, Math.floor(el._w || el.clientWidth || 320));
+    el._w = 0;
     const H = c.height || 170;
     const m = { l: 40, r: 12, t: 14, b: 26 };
     const iw = W - m.l - m.r, ih = H - m.t - m.b;
@@ -169,7 +170,19 @@
     svg += '</svg>';
 
     el.innerHTML = legend(c) + '<div class="chart-plot" tabindex="0" aria-label="' + esc((c.title || 'Graphique') + ' : utilise les flèches pour parcourir les valeurs') + '">' + svg + '<div class="chart-tip" hidden></div></div>' +
-      (c.noTable ? '' : dataTable(c, fmtV, (k, i) => tipFmt(k, i)));
+      (c.noTable ? '' : '<details class="chart-data"><summary>Voir les données</summary></details>');
+    // Le tableau n'est construit qu'à la première ouverture
+    const det = el.querySelector('.chart-data');
+    if (det) {
+      det.addEventListener('toggle', () => {
+        if (!det.open || det._filled) return;
+        det._filled = true;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = dataTable(c, fmtV, (k, i) => tipFmt(k, i));
+        const inner = tmp.querySelector('.table-wrap');
+        if (inner) det.appendChild(inner);
+      });
+    }
 
     // ----- Couche de survol -----
     const plot = el.querySelector('.chart-plot');
@@ -242,7 +255,8 @@
     const keys = c.keys, n = keys.length;
     const offset = L.weekday(keys[0]);
     const cols = Math.ceil((offset + n) / 7);
-    const W = Math.max(240, Math.floor(el.clientWidth || 320));
+    const W = Math.max(240, Math.floor(el._w || el.clientWidth || 320));
+    el._w = 0;
     const labelW = 28, gap = 3, topH = 16;
     const cs = clamp(Math.floor((W - labelW) / cols) - gap, 8, 22);
     const H = topH + 7 * (cs + gap);
@@ -312,13 +326,28 @@
       '<circle class="ring-fill lvl-' + level + '" cx="56" cy="56" r="' + r + '" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + off.toFixed(2) + '" transform="rotate(-90 56 56)"/></svg>';
   }
 
-  /* ---------- Montage ---------- */
-  function draw(el) { if (el._cfg.type === 'heatmap') heatmap(el, el._cfg); else xy(el, el._cfg); }
-  function mount(el, cfg) { el._cfg = cfg; mounted.add(el); draw(el); }
+  /* ---------- Montage (dessin différé jusqu'à l'approche de l'écran) ---------- */
+  function draw(el) {
+    el._drawn = true;
+    el.style.minHeight = '';
+    if (el._cfg.type === 'heatmap') heatmap(el, el._cfg); else xy(el, el._cfg);
+  }
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    const show = entries.filter((e) => e.isIntersecting).map((e) => e.target);
+    show.forEach((el) => { io.unobserve(el); el._w = el.clientWidth; }); // lectures groupées, puis écritures
+    show.forEach(draw);
+  }, { rootMargin: '400px 0px' }) : null;
+  function mount(el, cfg) {
+    el._cfg = cfg; el._drawn = false;
+    mounted.add(el);
+    if (!io) { draw(el); return; }
+    el.style.minHeight = ((cfg.height || 170) + (cfg.series && cfg.series.length > 1 ? 28 : 0)) + 'px';
+    io.observe(el);
+  }
   function remountAll() {
     for (const el of [...mounted]) {
-      if (!document.body.contains(el)) { mounted.delete(el); continue; }
-      draw(el);
+      if (!document.body.contains(el)) { mounted.delete(el); if (io) io.unobserve(el); continue; }
+      if (el._drawn) draw(el);
     }
   }
   let rt = null;

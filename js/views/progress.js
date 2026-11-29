@@ -7,6 +7,8 @@
 
   let range = 30;
   let weekOffset = 0; // 0 = semaine en cours, −1 = semaine précédente…
+  let tab = 'curves';
+  const TABS = [['curves', '📈 Courbes'], ['review', '📅 Bilan'], ['insights', '💡 Analyses']];
 
   function reviewCard(st, today) {
     const ws = L.addDays(L.weekStart(today), weekOffset * 7);
@@ -32,6 +34,17 @@
     if (r.weakest) h += '<li class="focus"><span class="rv-icon" aria-hidden="true">🎯</span><div><strong>Focus de la semaine prochaine : ' + esc(r.weakest.label) + ' (' + pct(r.weakest.v) + '\u00a0%)</strong><span>' + esc(r.focus) + '</span></div></li>';
     h += '</ul><label class="field"><span>Ma réflexion de la semaine</span><textarea rows="2" data-input="review" data-week="' + r.start + '" placeholder="Ce qui a marché, ce que je change la semaine prochaine…">' + esc(r.note) + '</textarea></label></section>';
     return h;
+  }
+
+  function pillarCompare(st, keys, prevKeys, cur, prev) {
+    return '<section class="card"><div class="card-head"><h3>Par pilier</h3></div><p class="chart-sub">Moyenne sur ' + range + ' jours, comparée aux ' + range + ' jours précédents</p><div class="pillars cmp">' +
+      D.pillars.map((p) => {
+        const v = cur.pillars[p.id];
+        if (!L.isNum(v)) return '';
+        const pct = Math.round(v * 100);
+        const pv = L.isNum(prev.pillars[p.id]) ? Math.round(prev.pillars[p.id] * 100) : null;
+        return '<div class="pillar"><span class="pl-name"><span aria-hidden="true">' + p.icon + '</span> ' + p.label + '</span>' + LA.ui.meter(pct) + '<span class="pl-val">' + pct + '</span>' + (pv !== null ? delta(pct, pv) : '<span class="delta flat">nouveau</span>') + '</div>';
+      }).join('') + '</div></section>';
   }
 
   function insightsCard(st, today) {
@@ -101,12 +114,20 @@
     const per = weekly ? ' · moyenne par semaine' : '';
 
     let h = '<header class="top top-simple"><div class="top-title"><span class="eyebrow">Évolution</span><span class="h1">Progrès</span></div></header>' +
-      (hasAny ? reviewCard(st, today) + insightsCard(st, today) + '<h2 class="group-title">📈 Courbes</h2>' : '') +
+      (hasAny ? '<div class="seg subtabs" role="tablist" aria-label="Sections">' + TABS.map(([id, l]) => '<button type="button" role="tab" data-action="ptab" data-value="' + id + '" aria-pressed="' + (tab === id) + '" aria-selected="' + (tab === id) + '">' + l + '</button>').join('') + '</div>' : '') +
       '<div class="filters" role="group" aria-label="Période">' + RANGES.map(([n, l]) => '<button type="button" class="chip" data-action="range" data-value="' + n + '" aria-pressed="' + (range === n) + '">' + l + '</button>').join('') + '</div>';
 
     if (!hasAny) {
       h += '<section class="card empty-card"><p><strong>Pas encore de données.</strong></p><p class="muted">Remplis ta première journée dans l’onglet Aujourd’hui, ou charge des données de démonstration pour découvrir les courbes.</p>' +
         '<button type="button" class="btn btn-primary" data-action="demo-load">Charger la démo</button></section>';
+      root.innerHTML = h;
+      return;
+    }
+
+    if (tab !== 'curves') {
+      // on retire la ligne de filtres de période, sans objet pour ces onglets
+      h = h.replace(/<div class="filters"[\s\S]*?<\/div>/, '');
+      h += tab === 'review' ? reviewCard(st, today) : insightsCard(st, today) + pillarCompare(st, keys, prevKeys, cur, prev);
       root.innerHTML = h;
       return;
     }
@@ -132,15 +153,7 @@
           series: [{ name: 'Score du jour', values: scoreVals, color: C1 }, { name: 'Moyenne 7 jours', values: roll, color: C2 }] }, X)));
     }
 
-    // Comparaison par pilier
-    h += '<section class="card"><div class="card-head"><h3>Par pilier</h3></div><p class="chart-sub">Moyenne sur ' + range + ' jours, comparée aux ' + range + ' jours précédents</p><div class="pillars cmp">' +
-      D.pillars.map((p) => {
-        const v = cur.pillars[p.id];
-        if (!L.isNum(v)) return '';
-        const pct = Math.round(v * 100);
-        const pv = L.isNum(prev.pillars[p.id]) ? Math.round(prev.pillars[p.id] * 100) : null;
-        return '<div class="pillar"><span class="pl-name"><span aria-hidden="true">' + p.icon + '</span> ' + p.label + '</span>' + LA.ui.meter(pct) + '<span class="pl-val">' + pct + '</span>' + (pv !== null ? delta(pct, pv) : '<span class="delta flat">nouveau</span>') + '</div>';
-      }).join('') + '</div></section>';
+    h += pillarCompare(st, keys, prevKeys, cur, prev);
 
     // Sommeil
     h += '<h2 class="group-title">😴 Sommeil</h2>';
@@ -259,7 +272,8 @@
   });
   on('change', 'exercise', (el) => { exercise = el.value; LA.app.rerender({ keepScroll: true }); });
 
-  on('click', 'open-review', (el) => { weekOffset = Number(el.dataset.offset) || 0; LA.app.go('progress'); });
+  on('click', 'open-review', (el) => { weekOffset = Number(el.dataset.offset) || 0; tab = 'review'; LA.app.go('progress'); });
+  on('click', 'ptab', (el) => { tab = el.dataset.value; LA.app.rerender(); });
 
   LA.views.progress = {
     title: 'Progrès', render,

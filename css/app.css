@@ -711,3 +711,13 @@ tr.hl td { background: var(--accent-soft); }
 .welcome .chip { justify-self: start; }
 .sheet-actions-col { flex-direction: column; }
 .sheet-actions-col .btn-row { margin-top: 0; }
+
+/* ---------- Mise à jour ---------- */
+.update-bar {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 70;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--accent); box-shadow: var(--shadow);
+  font-size: 14px; font-weight: 600;
+}
+.subtabs { margin-bottom: 12px; }

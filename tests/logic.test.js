@@ -367,3 +367,26 @@ test('rappels : fichier calendrier valide', () => {
   assert.ok(folded.split('\r\n').every((l) => Buffer.byteLength(l, 'utf8') <= 75));
   assert.equal(folded.replace(/\r\n /g, ''), 'DESCRIPTION:' + '😀'.repeat(40));
 });
+
+test('cache : invalidation par jour et par réglage', () => {
+  const st = freshState();
+  L.enableCache(true);
+  try {
+    st.days[MONDAY] = perfectDay(st);
+    assert.equal(L.dayScore(st, MONDAY).total, 100);
+    st.days[MONDAY].waterMl = 1250;
+    assert.equal(L.dayScore(st, MONDAY).total, 100, 'sans invalidation, la valeur en cache est servie');
+    L.invalidate(MONDAY);
+    assert.equal(L.dayScore(st, MONDAY).total, 95);
+    // un poids noté avant invalide les jours suivants (objectif de protéines)
+    assert.equal(L.proteinTarget(st, MONDAY), 135);
+    st.days['2026-11-20'] = Object.assign(L.emptyDay(), { body: { weight: 80, waist: null } });
+    L.invalidate('2026-11-20');
+    assert.equal(L.proteinTarget(st, MONDAY), 144);
+    // un autre objet état vide le cache
+    const other = freshState();
+    assert.equal(L.dayScore(other, MONDAY).total, 0);
+  } finally {
+    L.enableCache(false);
+  }
+});

@@ -87,6 +87,26 @@
 
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    // Une nouvelle version prend le contrôle : on propose de recharger (pas au tout premier install)
+    let hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController) showUpdateBar();
+      hadController = true;
+    });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+      }).catch(() => {});
+    });
   }
+
+  function showUpdateBar() {
+    if (document.querySelector('.update-bar')) return;
+    const bar = document.createElement('div');
+    bar.className = 'update-bar';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span>✨ Nouvelle version de Look AI installée</span><button type="button" class="btn btn-primary btn-sm" data-action="app-reload">Recharger</button>';
+    document.body.appendChild(bar);
+  }
+  LA.ui.on('click', 'app-reload', () => { LA.store.flush(); location.reload(); });
 })();

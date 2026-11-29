@@ -13,6 +13,45 @@
   const avg = (arr) => { const v = arr.filter(isNum); return v.length ? sum(v) / v.length : null; };
   const norm = (s) => String(s || '').trim().toLowerCase();
 
+  /* ---------- Cache (activé dans l'app, désactivé dans les tests) ----------
+   * Les scores et totaux d'un jour ne changent que si ce jour (ou un jour antérieur, pour le poids)
+   * ou les réglages changent : le stockage appelle invalidate() à chaque modification. */
+  let cacheOn = false, cacheOwner = null;
+  const C = { score: new Map(), totals: new Map(), weight: new Map(), hist: new Map(), trained: null };
+  function invalidate(fromKey) {
+    C.hist.clear(); C.trained = null;
+    if (!fromKey) { C.score.clear(); C.totals.clear(); C.weight.clear(); return; }
+    [C.score, C.totals, C.weight].forEach((m) => { for (const k of [...m.keys()]) if (k >= fromKey) m.delete(k); });
+  }
+  function enableCache(on) { cacheOn = !!on; cacheOwner = null; invalidate(); }
+  function useCache(state) {
+    if (!cacheOn) return false;
+    if (cacheOwner !== state) { cacheOwner = state; invalidate(); }
+    return true;
+  }
+  function memo(map, state, key, compute) {
+    if (!useCache(state)) return compute();
+    if (map.has(key)) return map.get(key);
+    const v = compute();
+    map.set(key, v);
+    return v;
+  }
+  function latestWeight(state, uptoKey) { return memo(C.weight, state, uptoKey || '9999', () => _latestWeight(state, uptoKey)); }
+  function dayTotals(state, key, dayArg) {
+    if (dayArg && dayArg !== state.days[key]) return _dayTotals(state, key, dayArg);
+    return memo(C.totals, state, key, () => _dayTotals(state, key, dayArg));
+  }
+  function dayScore(state, key, dayArg) {
+    if (dayArg && dayArg !== state.days[key]) return _dayScore(state, key, dayArg);
+    return memo(C.score, state, key, () => _dayScore(state, key, dayArg));
+  }
+  function exerciseHistory(state, name) { return memo(C.hist, state, String(name || '').trim().toLowerCase(), () => _exerciseHistory(state, name)); }
+  function trainedExercises(state) {
+    if (!useCache(state)) return _trainedExercises(state);
+    if (!C.trained) C.trained = _trainedExercises(state);
+    return C.trained;
+  }
+
   /* ---------- Dates (clés locales AAAA-MM-JJ) ---------- */
   const pad = (n) => String(n).padStart(2, '0');
   function dateKey(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -115,7 +154,7 @@
     return Math.round((d / 60) * 100) / 100;
   }
 
-  function latestWeight(state, uptoKey) {
+  function _latestWeight(state, uptoKey) {
     let bestK = null, bestW = null;
     for (const k in state.days) {
       if (uptoKey && k > uptoKey) continue;
@@ -149,7 +188,7 @@
     return { sets, reps, tonnage: Math.round(tonnage), exercises: (w.exercises || []).length };
   }
 
-  function dayTotals(state, key, dayArg) {
+  function _dayTotals(state, key, dayArg) {
     const day = dayArg || state.days[key] || emptyDay();
     const meals = day.meals || [];
     const q = meals.map((m) => m.quality).filter(isNum);
@@ -246,7 +285,7 @@
     return out;
   }
 
-  function dayScore(state, key, dayArg) {
+  function _dayScore(state, key, dayArg) {
     const day = dayArg || state.days[key];
     if (!day || isDayEmpty(day)) {
       const pillars = {};
@@ -348,7 +387,7 @@
   }
 
   /* ---------- Musculation : historique, records ---------- */
-  function exerciseHistory(state, name) {
+  function _exerciseHistory(state, name) {
     const out = [];
     for (const k of Object.keys(state.days).sort()) {
       for (const w of state.days[k].workouts || []) {
@@ -379,7 +418,7 @@
     return h.length ? h[h.length - 1] : null;
   }
 
-  function trainedExercises(state) {
+  function _trainedExercises(state) {
     const seen = new Map();
     for (const k of Object.keys(state.days)) {
       for (const w of state.days[k].workouts || []) {
@@ -952,6 +991,7 @@
   }
 
   return {
+    enableCache, invalidate,
     reminderList, buildICS, icsFold,
     badges, badgeMetrics, longestRun,
     insights, weekStart, weekReview, FOCUS_TIPS,
