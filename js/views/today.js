@@ -290,6 +290,7 @@
     const m = c.day.mind, t = c.t;
     const moods = ['', '😞', '😕', '😐', '🙂', '😄'];
     return section('mind', '🧠', 'Mental & cerveau', 'mind-meta',
+      (c.isToday ? '<div class="btn-row mind-tools"><button type="button" class="btn btn-soft btn-sm" data-action="focus-open">🎯 Bloc de concentration</button><button type="button" class="btn btn-soft btn-sm" data-action="breath-open">🌬️ Respiration guidée</button></div>' : '') +
       stepper('mind.deepWork', 'Concentration (deep work)', t.deepWork, m.deepWork) +
       stepper('mind.learning', 'Apprentissage difficile', t.learning, m.learning) +
       stepper('mind.reading', 'Lecture', t.reading, m.reading) +

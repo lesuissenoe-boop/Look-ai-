@@ -721,3 +721,33 @@ tr.hl td { background: var(--accent-soft); }
   font-size: 14px; font-weight: 600;
 }
 .subtabs { margin-bottom: 12px; }
+
+/* ---------- Concentration & respiration ---------- */
+.mind-tools { margin: 0 0 8px; }
+.focus-run, .breath-run { justify-items: center; }
+.focus-ring { position: relative; width: 220px; height: 220px; margin: 8px auto; }
+.focus-ring svg { width: 100%; height: 100%; }
+.fr-track { fill: none; stroke: var(--surface-3); stroke-width: 8; }
+.fr-fill { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.5s linear; }
+.fr-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.fr-label strong { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fr-label span { color: var(--text-2); font-size: 13px; }
+.focus-run .sheet-actions, .breath-run .sheet-actions { width: 100%; }
+.focus-pill {
+  position: fixed; right: 16px; z-index: 40; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  border: 1px solid var(--accent); background: var(--surface); color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums;
+  padding: 8px 14px; border-radius: 999px; box-shadow: var(--shadow);
+}
+.breath-list { display: grid; gap: 8px; }
+.breath-opt { display: grid; gap: 2px; text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.breath-opt span { font-size: 13px; color: var(--text-2); }
+.breath-opt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.breath-stage { position: relative; width: 240px; height: 240px; display: grid; place-items: center; margin: 12px auto; }
+.breath-circle {
+  position: absolute; width: 240px; height: 240px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, var(--accent), var(--accent-soft) 70%);
+  transform: scale(0.45); transition-property: transform; transition-timing-function: ease-in-out; transition-duration: 4s;
+}
+.breath-circle.big { transform: scale(1); }
+.breath-word { position: relative; font-size: 20px; font-weight: 800; color: var(--text); text-shadow: 0 1px 8px var(--surface); }
+@media (prefers-reduced-motion: reduce) { .breath-circle { transition: none !important; } }
