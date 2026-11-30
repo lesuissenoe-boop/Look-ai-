@@ -1,0 +1,14 @@
+{
+  "name": "look-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Application de suivi quotidien (PWA) : sommeil, nutrition, eau, entraînement, hygiène, mental, avec courbes de progression.",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT"
+}
