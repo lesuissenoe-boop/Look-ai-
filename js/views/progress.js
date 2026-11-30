@@ -11,6 +11,9 @@
   const TABS = [['curves', '📈 Courbes'], ['review', '📅 Bilan'], ['insights', '💡 Analyses']];
 
   function reviewCard(st, today) {
+    // Le lundi, la semaine en cours n'a encore aucune journée terminée : on montre celle qui vient de finir
+    const maxOffset = L.weekday(today) === 0 ? -1 : 0;
+    if (weekOffset > maxOffset) weekOffset = maxOffset;
     const ws = L.addDays(L.weekStart(today), weekOffset * 7);
     // Le dimanche soir, la journée compte déjà dans le bilan (comme l'invitation de l'écran du jour)
     const sundayEvening = L.weekday(today) === 6 && new Date().getHours() >= 17;
@@ -19,7 +22,7 @@
     const title = weekOffset === 0 ? 'Cette semaine' : weekOffset === -1 ? 'Semaine dernière' : 'Semaine du ' + fmt.dateShort(r.start);
     let h = '<section class="card review-card"><div class="card-head"><h2>📅 Bilan de la semaine</h2>' +
       '<div class="week-nav"><button type="button" class="icon-btn sm" data-action="week-prev" aria-label="Semaine précédente">‹</button>' +
-      '<button type="button" class="icon-btn sm" data-action="week-next" aria-label="Semaine suivante"' + (weekOffset >= 0 ? ' disabled' : '') + '>›</button></div></div>' +
+      '<button type="button" class="icon-btn sm" data-action="week-next" aria-label="Semaine suivante"' + (weekOffset >= maxOffset ? ' disabled' : '') + '>›</button></div></div>' +
       '<p class="chart-sub">' + title + ' · du ' + fmt.dateShort(r.start) + ' au ' + fmt.dateShort(r.end) + (r.partial ? ' · en cours, aujourd’hui non compté' : '') + '</p>';
     if (!r.cur.logged) return h + '<p class="empty">' + (r.partial && !r.counted ? 'La semaine commence : le bilan se remplit à partir de demain.' : 'Aucune journée renseignée cette semaine.') + '</p></section>';
     h += '<div class="tiles tiles-3">' +

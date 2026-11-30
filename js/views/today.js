@@ -157,6 +157,8 @@
         '<div class="kv"><span>Qualité</span><strong>' + (tot.mealQuality !== null ? fmt.num(tot.mealQuality, 1) + '/5' : '–') + '</strong></div>' +
         '<div class="kv kv-wide"><span>Protéines</span><strong>' + tot.protein + (c.prot ? ' / ' + c.prot : '') + ' g</strong>' + (c.prot ? meter((tot.protein / c.prot) * 100) : '') + '</div>' +
         '<div class="kv kv-wide"><span>Calories</span><strong>' + (tot.kcal ? fmt.num(tot.kcal) : '–') + (en.kcal ? ' / ' + fmt.num(en.kcal) : '') + ' kcal</strong>' + (en.kcal && tot.kcal ? meter((tot.kcal / en.kcal) * 100) : '') + '</div>' +
+        (tot.carbs !== null ? '<div class="kv kv-wide"><span>Glucides</span><strong>' + tot.carbs + (en.carbs ? ' / ' + en.carbs : '') + ' g</strong>' + (en.carbs ? meter((tot.carbs / en.carbs) * 100) : '') + '</div>' +
+          '<div class="kv kv-wide"><span>Lipides</span><strong>' + tot.fat + (en.fat ? ' / ' + en.fat : '') + ' g</strong>' + (en.fat ? meter((tot.fat / en.fat) * 100) : '') + '</div>' : '') +
         '</div>';
       if (!c.prot) h += '<p class="hint">Indique ton poids (section Corps ou Réglages) pour calculer ton objectif de protéines.</p>';
       else if (!en.kcal) h += '<p class="hint">Renseigne ' + esc(en.missing.join(', ')) + ' dans Réglages pour calculer ton besoin en calories.</p>';
@@ -167,7 +169,7 @@
           '<li><button type="button" class="item" data-action="meal-edit" data-id="' + esc(m.id) + '">' +
           '<span class="item-time">' + esc(m.time || '') + '</span>' +
           '<span class="item-main"><strong>' + esc(m.type) + '</strong><span class="muted">' + esc(m.desc || 'Sans description') + '</span></span>' +
-          '<span class="item-side">' + qualityBadge(m.quality) + (m.protein ? '<small>' + fmt.num(m.protein) + ' g</small>' : '') + '</span>' +
+          '<span class="item-side">' + qualityBadge(m.quality) + (() => { const n = L.mealNutrients(m); return n.k || n.p ? '<small>' + (n.k ? fmt.num(n.k) + ' kcal' : '') + (n.k && n.p ? ' · ' : '') + (n.p ? fmt.num(n.p) + ' g P' : '') + '</small>' : ''; })() + '</span>' +
           '</button></li>').join('') + '</ul>';
       }
       return h;

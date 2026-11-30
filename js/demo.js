@@ -27,6 +27,17 @@
   const round = (x, step) => Math.round(x / step) * step;
   const hm = (min) => { min = ((Math.round(min) % 1440) + 1440) % 1440; return String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0'); };
 
+  const it = (id, qty, unit) => L.makeItem(L.findFood(null, id), qty, unit);
+  // Repas types : équilibrés (qualité 4–5), simples (3), fast-food (1–2) ; portions croissantes avec la progression
+  function mealItems(type, q, p, r) {
+    const s = (g) => Math.round((g * (0.85 + p * 0.3)) / 5) * 5;
+    if (q <= 2) return r() < 0.5 ? [it('burger', 1), it('frites', 1), it('soda', 1)] : [it('pizza', 2), it('soda', 1)];
+    if (type === 'Petit-déjeuner') return q >= 4 ? [it('oeuf', 3), it('flocons-avoine', s(60), 'g'), it('banane', 1)] : [it('pain-complet', 2), it('confiture', 1), it('lait-demi', 1)];
+    if (type === 'Collation') return q >= 4 ? [it('skyr', 1), it('fruits-rouges', 1), it('amandes', 1)] : [it('yaourt-nature', 1), it('pomme', 1)];
+    if (type === 'Déjeuner') return q >= 4 ? [it('poulet-cuit', s(150), 'g'), it('riz-blanc', s(220), 'g'), it('brocoli', 150, 'g'), it('huile-olive', 1)] : [it('sandwich-jambon', 1), it('pomme', 1)];
+    return q >= 4 ? [it('steak-5', 1), it('pates', s(250), 'g'), it('haricots-verts', 150, 'g'), it('emmental', 1)] : [it('pates', 250, 'g'), it('sauce-tomate', 1), it('emmental', 1)];
+  }
+
   function generate(today, nDays) {
     nDays = nDays || 70;
     const r = rng(42);
@@ -58,7 +69,9 @@
 
       if (isToday) {
         d.waterMl = 750;
-        d.meals.push({ id: 'm' + i + 'a', type: 'Petit-déjeuner', time: '08:00', desc: '3 œufs, flocons d’avoine, banane', quality: 4, protein: 30, kcal: 625, tags: ['proteines', 'feculents', 'fruits', 'maison'] });
+        const items = [it('oeuf', 3), it('flocons-avoine', 60, 'g'), it('banane', 1)];
+        const n = L.mealNutrients({ items });
+        d.meals.push({ id: 'm' + i + 'a', type: 'Petit-déjeuner', time: '08:00', desc: '', quality: 4, items, protein: Math.round(n.p), kcal: n.k, tags: L.itemTags(items).concat(['maison']) });
         d.habits = { 'hb-lumiere': true, 'hb-eau-reveil': true };
         d.hygiene = { 'h-dents-m': true, 'h-visage-m': true, 'h-deo': true };
         d.supplements = { 'sp-creatine': true };
@@ -74,12 +87,13 @@
       const order = nMeals >= 4 ? [0, 1, 2, 3, 4] : [0, 1, 3];
       for (let m = 0; m < nMeals; m++) {
         const q = Math.max(1, Math.min(5, Math.round(2.7 + p * 1.6 + (r() - 0.5) * 1.8 - (slump ? 1.5 : 0))));
+        const type = types[order[m]] || 'Collation';
+        const items = mealItems(type, q, p, r);
+        const n = L.mealNutrients({ items });
         d.meals.push({
-          id: 'm' + i + '-' + m, type: types[order[m]] || 'Collation', time: ['08:00', '12:30', '16:30', '19:30', '21:30'][order[m]] || '16:30',
-          desc: q >= 4 ? 'Repas équilibré fait maison' : q <= 2 ? 'Fast-food / snack' : 'Repas simple',
-          quality: q, protein: Math.round((18 + p * 18 + (r() - 0.5) * 12) * (types[order[m]] === 'Collation' ? 0.6 : 1)),
-          kcal: Math.round(((types[order[m]] === 'Collation' ? 280 : 640) + p * 120 + (r() - 0.5) * 180) / 10) * 10,
-          tags: q >= 4 ? ['proteines', 'legumes', 'maison'] : q <= 2 ? ['ultra'] : ['proteines'],
+          id: 'm' + i + '-' + m, type, time: ['08:00', '12:30', '16:30', '19:30', '21:30'][order[m]] || '16:30',
+          desc: '', quality: q, items, protein: Math.round(n.p), kcal: n.k,
+          tags: q >= 4 ? L.itemTags(items).concat(['maison']) : q <= 2 ? ['ultra', 'fastfood'] : L.itemTags(items),
         });
       }
 

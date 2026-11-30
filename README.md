@@ -16,6 +16,15 @@ Application web installable sur téléphone (PWA) pour suivre chaque jour tout c
 | **Motivation** | Ton « pourquoi », tes notes (épinglables), les signaux de relâchement, 26 **succès** à débloquer, et une bibliothèque de notes. |
 | **Réglages** | Profil (sexe, âge, taille, poids, objectif, activité) et besoins estimés. Tous les objectifs sont modifiables. **Rappels** exportables vers l’agenda. Listes personnalisables (soins, habitudes, compléments, exercices), thème, installation, export/import, démo. |
 
+### Saisie des repas : apports calculés automatiquement
+Pour chaque repas, tu ajoutes tes aliments et l’app calcule calories, protéines, glucides, lipides et fibres.
+- **Base d’environ 120 aliments courants** (valeurs moyennes CIQUAL / USDA pour 100 g), utilisable hors ligne. La recherche ignore les accents : « oeuf », « pates comp »…
+- **Quantité en portions ou en grammes** : 3 œufs, 1 pot de skyr, 200 g de riz. Les aliments vendus « à la portion » (riz, pâtes, légumes) se saisissent en grammes.
+- **Aliments récents** ajoutables en un geste, et **« Reprendre un repas déjà mangé »** pour tes repas habituels.
+- **Aliments perso** : tu les crées avec les valeurs de l’étiquette, et ils restent dans ta base.
+- **Recherche en ligne** (Open Food Facts) pour les produits du commerce. Elle envoie ton mot-clé à Open Food Facts.
+- La journée affiche glucides et lipides face à tes objectifs, en plus des protéines et des calories.
+
 ### Nutrition personnalisée
 Le besoin calorique est calculé avec la formule de Mifflin-St Jeor, multiplié par ton niveau d’activité puis ajusté à l’objectif : +10 % en prise de muscle, −15 % en perte de gras. Les protéines sont fixées à 1,6–2,2 g/kg (1,8 par défaut), les lipides à 30 % des calories, et les glucides font le reste. Après 2 semaines de pesées, l’app calcule ta tendance (kg/semaine) et te dit d’ajouter ou de retirer environ 150 kcal si tu sors du rythme visé. On peut aussi fixer les calories à la main.
 
@@ -87,6 +96,7 @@ index.html              page unique + barre d’onglets
 manifest.webmanifest    métadonnées PWA
 sw.js                   service worker (cache hors ligne) — incrémente VERSION à chaque mise à jour
 css/app.css             styles, thèmes clair et sombre
+js/foods.js             base d’aliments (valeurs pour 100 g, portions usuelles)
 js/defaults.js          objectifs, niveaux d’activité, programme 90 jours, guide, notes, succès, rappels
 js/logic.js             logique pure : scores, séries, calories, tendances, coach, analyses, bilans,
                         succès, zones cardio, fichier agenda — avec un cache activé dans l’app
@@ -108,7 +118,7 @@ tests/logic.test.js     tests unitaires (node --test)
 npm test
 ```
 
-28 tests couvrent les dates, le sommeil, le score, les séries, la force, le relâchement, les notes, les calories, la tendance du poids, le coach, les zones cardio, les analyses, le bilan hebdomadaire, les succès, le fichier agenda, la dette de sommeil, l’export CSV et le cache.
+31 tests couvrent les dates, le sommeil, le score, les séries, la force, le relâchement, les notes, les calories, la tendance du poids, le coach, les zones cardio, les analyses, le bilan hebdomadaire, les succès, le fichier agenda, la dette de sommeil, l’export CSV, le cache, la recherche d’aliments et le calcul des apports (avec une vérification de cohérence calories/macros de chaque aliment de la base).
 
 ---
 

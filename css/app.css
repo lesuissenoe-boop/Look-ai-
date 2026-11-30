@@ -753,3 +753,37 @@ tr.hl td { background: var(--accent-soft); }
 @media (prefers-reduced-motion: reduce) { .breath-circle { transition: none !important; } }
 .debt { margin: 10px 0 0; }
 .debt.ok { color: var(--good-text); }
+
+/* ---------- Aliments d'un repas ---------- */
+.food-search { margin-bottom: 6px; }
+.food-results { display: grid; gap: 4px; }
+.food-res { display: grid; gap: 1px; text-align: left; width: 100%; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
+.fr-name { font-weight: 600; font-size: 14px; }
+.fr-meta { font-size: 12px; color: var(--text-2); }
+.res-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.meal-copy { margin-top: 8px; font-size: 14px; }
+.food-items { display: grid; gap: 6px; }
+.food-item { display: grid; grid-template-columns: minmax(0, 1fr) auto 32px; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); }
+.fi-name { display: grid; min-width: 0; }
+.fi-name strong { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-name small { font-size: 11.5px; color: var(--text-2); }
+.fi-qty { display: flex; align-items: center; gap: 4px; }
+.fi-qty input { width: 64px; min-height: 38px; padding: 6px; text-align: center; background: var(--surface); }
+.fi-unit { width: auto; max-width: 110px; min-height: 38px; padding: 4px 24px 4px 8px; font-size: 13px; background-color: var(--surface); background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%; }
+.fi-g { font-size: 13px; color: var(--text-2); width: 14px; }
+.food-item .icon-btn.sm { background: var(--surface); }
+.meal-totals .mt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mt-grid > div { display: grid; text-align: center; padding: 8px 4px; border-radius: 12px; background: var(--accent-soft); }
+.mt-grid span { font-size: 11px; color: var(--text-2); font-weight: 600; }
+.mt-grid strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.meal-totals .hint { margin: 6px 0 0; }
+.create-food { padding: 10px; border-radius: 12px; border: 1px dashed var(--accent); display: grid; gap: 8px; }
+.create-food .field { margin-bottom: 0; }
+.manual summary { font-size: 13px; }
+@media (max-width: 380px) { .fi-qty input { width: 52px; } .fi-unit { max-width: 92px; } }
+.food-item { grid-template-columns: minmax(0, 1fr) 32px; row-gap: 6px; }
+.food-item .fi-name { grid-column: 1 / -1; }
+.food-item .fi-name strong { white-space: normal; }
+.food-item .fi-qty { grid-column: 1; }
+.fi-qty input { width: 76px; }
+.fi-unit { max-width: 170px; }

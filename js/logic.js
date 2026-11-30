@@ -1,9 +1,9 @@
 /* Look AI — logique pure : dates, scores, statistiques, détection du relâchement.
  * Aucune dépendance au DOM : testé avec `node --test`. */
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./defaults.js'));
-  else { root.LA = root.LA || {}; root.LA.logic = factory(root.LA.defaults); }
-})(typeof self !== 'undefined' ? self : this, function (D) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./defaults.js'), require('./foods.js'));
+  else { root.LA = root.LA || {}; root.LA.logic = factory(root.LA.defaults, root.LA.foods || []); }
+})(typeof self !== 'undefined' ? self : this, function (D, FOODS) {
   'use strict';
 
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -132,6 +132,7 @@
       templates: arr(s.templates, D.templates),
       program: Object.assign({ start: null }, s.program),
       notes: Array.isArray(s.notes) ? s.notes.filter((n) => n && typeof n.text === 'string') : [],
+      customFoods: Array.isArray(s.customFoods) ? s.customFoods.filter((f) => f && f.n && isNum(f.k)) : [],
       ui: Object.assign({ theme: 'auto' }, s.ui),
       meta: Object.assign({ lastExport: null, badges: {} }, s.meta),
       reviews: s.reviews && typeof s.reviews === 'object' ? s.reviews : {},
@@ -142,6 +143,139 @@
       if (/^\d{4}-\d{2}-\d{2}$/.test(k) && d) out.days[k] = normalizeDay(d);
     }
     return out;
+  }
+
+  /* ---------- Aliments : recherche et calcul des apports ---------- */
+  const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae');
+
+  function allFoods(state) {
+    return ((state && state.customFoods) || []).map((f) => Object.assign({ custom: true }, f)).concat(FOODS);
+  }
+  function findFood(state, id) { return allFoods(state).find((f) => f.id === id) || null; }
+
+  // Recherche tolérante aux accents : début du nom > début d'un mot > contenu, aliments perso en premier à égalité
+  function searchFoods(state, q, limit) {
+    const words = fold(q).split(/[^a-z0-9]+/).filter(Boolean);
+    if (!words.length) return [];
+    const toks = (x) => fold(x).split(/[^a-z0-9]+/).filter(Boolean);
+    const score = (f, loose) => {
+      const nt = toks(f.n), at = nt.concat(toks(f.a));
+      const hit = (w) => (loose ? at.some((t) => t.includes(w)) : at.some((t) => t.startsWith(w)));
+      if (!words.every(hit)) return -1;
+      let sc = nt[0] && nt[0].startsWith(words[0]) ? 3 : nt.some((t) => t.startsWith(words[0])) ? 2 : 1;
+      return sc + (f.custom ? 0.5 : 0);
+    };
+    // Début de mot d'abord (« oeuf » ≠ « bœuf ») ; à défaut, n'importe où dans le mot
+    let out = [];
+    for (const loose of [false, true]) {
+      out = allFoods(state).map((f) => ({ f, sc: score(f, loose) })).filter((x) => x.sc >= 0);
+      if (out.length) break;
+    }
+    out.sort((a, b) => b.sc - a.sc || a.f.n.length - b.f.n.length);
+    return out.slice(0, limit || 8).map((x) => x.f);
+  }
+
+  // Un élément de repas garde une copie des valeurs pour 100 g : l'historique ne change pas si la base évolue
+  function makeItem(food, qty, unit) {
+    const u = food.u && food.u[1] > 0 ? food.u : null;
+    // Unité comptée (œuf, pot, tranche…) par défaut ; une « portion » générique se saisit en grammes
+    const counted = !!u && !/^portion$/i.test(u[0]);
+    const useUnit = unit ? unit !== 'g' && !!u : counted;
+    return {
+      id: food.id, n: food.n,
+      per: { k: food.k, p: food.p, g: food.g, l: food.l, f: food.f || 0 },
+      u: u, t: food.t || null,
+      qty: isNum(qty) ? qty : useUnit ? 1 : u ? u[1] : 100,
+      unit: useUnit ? 'u' : 'g',
+    };
+  }
+
+  function itemGrams(it) {
+    const q = isNum(it.qty) && it.qty > 0 ? it.qty : 0;
+    return it.unit === 'u' && it.u ? q * it.u[1] : q;
+  }
+
+  function itemNutrients(it) {
+    const r = itemGrams(it) / 100, p = it.per || {};
+    const v = (x) => Math.round((isNum(x) ? x : 0) * r * 10) / 10;
+    return { grams: Math.round(itemGrams(it)), k: Math.round((p.k || 0) * r), p: v(p.p), g: v(p.g), l: v(p.l), f: v(p.f) };
+  }
+
+  // Apports d'un repas : calculés depuis les aliments s'il y en a, sinon saisis à la main
+  function mealNutrients(m) {
+    const items = (m && m.items) || [];
+    if (items.length) {
+      const t = { k: 0, p: 0, g: 0, l: 0, f: 0, detailed: true };
+      items.forEach((it) => { const n = itemNutrients(it); ['k', 'p', 'g', 'l', 'f'].forEach((x) => { t[x] += n[x]; }); });
+      ['p', 'g', 'l', 'f'].forEach((x) => { t[x] = Math.round(t[x] * 10) / 10; });
+      t.k = Math.round(t.k);
+      return t;
+    }
+    return { k: isNum(m && m.kcal) ? m.kcal : 0, p: isNum(m && m.protein) ? m.protein : 0, g: 0, l: 0, f: 0, detailed: false };
+  }
+
+  // Étiquettes déduites des aliments (protéines si ≥ 20 g dans le repas)
+  function itemTags(items) {
+    const tags = new Set();
+    (items || []).forEach((it) => { if (it.t) tags.add(it.t); });
+    const n = mealNutrients({ items });
+    if (n.p >= 20) tags.add('proteines');
+    return [...tags];
+  }
+
+  function itemsLabel(items) {
+    return (items || []).map((it) => {
+      const n = it.n.replace(/\s*\(.*\)$/, '');
+      return it.unit === 'u' && it.u ? (it.qty === 1 ? '' : fmtQty(it.qty) + ' × ') + n : n + ' ' + Math.round(itemGrams(it)) + ' g';
+    }).join(', ');
+  }
+  function fmtQty(q) { return String(Math.round(q * 100) / 100).replace('.', ','); }
+
+  // Aliments et repas récents (pour les ajouter en un geste)
+  function recentFoods(state, limit) {
+    const seen = new Map();
+    Object.keys(state.days).sort().reverse().some((k) => {
+      (state.days[k].meals || []).slice().reverse().forEach((m) => (m.items || []).forEach((it) => { if (!seen.has(it.id + '|' + it.n)) seen.set(it.id + '|' + it.n, it); }));
+      return seen.size >= (limit || 12);
+    });
+    return [...seen.values()].slice(0, limit || 12);
+  }
+  function recentMeals(state, limit) {
+    const out = [], seen = new Set();
+    Object.keys(state.days).sort().reverse().some((k) => {
+      (state.days[k].meals || []).slice().reverse().forEach((m) => {
+        if (!(m.items || []).length) return;
+        const sig = m.items.map((i) => i.id + ':' + i.qty + i.unit).sort().join('|');
+        if (seen.has(sig)) return;
+        seen.add(sig);
+        out.push({ key: k, meal: m });
+      });
+      return out.length >= (limit || 8);
+    });
+    return out.slice(0, limit || 8);
+  }
+
+  // Produit Open Food Facts → aliment (valeurs pour 100 g). null si incomplet.
+  function foodFromOFF(p) {
+    if (!p) return null;
+    const n = p.nutriments || {};
+    const num = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
+    let k = num(n['energy-kcal_100g']);
+    if (!isFinite(k) && isFinite(num(n['energy_100g']))) k = num(n['energy_100g']) / 4.184;
+    const pr = num(n.proteins_100g), g = num(n.carbohydrates_100g), l = num(n.fat_100g);
+    const name = String(p.product_name_fr || p.product_name || '').trim();
+    if (!name || !isFinite(k) || !isFinite(pr)) return null;
+    const brand = String(p.brands || '').split(',')[0].trim();
+    const serving = num(p.serving_quantity);
+    return {
+      id: 'off-' + (p.code || fold(name).replace(/\W+/g, '-')),
+      n: name + (brand ? ' (' + brand + ')' : ''),
+      k: Math.round(k), p: Math.round(pr * 10) / 10,
+      g: isFinite(g) ? Math.round(g * 10) / 10 : 0, l: isFinite(l) ? Math.round(l * 10) / 10 : 0,
+      f: isFinite(num(n.fiber_100g)) ? Math.round(num(n.fiber_100g) * 10) / 10 : 0,
+      u: isFinite(serving) && serving > 0 ? ['portion', Math.round(serving)] : null,
+      t: pr >= 10 ? 'proteines' : null, a: '', off: true,
+    };
   }
 
   /* ---------- Mesures dérivées ---------- */
@@ -191,6 +325,7 @@
   function _dayTotals(state, key, dayArg) {
     const day = dayArg || state.days[key] || emptyDay();
     const meals = day.meals || [];
+    const mealsN = meals.map(mealNutrients);
     const q = meals.map((m) => m.quality).filter(isNum);
     let tonnage = 0, sets = 0, muscu = 0, cardio = 0, cardioMin = 0, trainMin = 0, mobility = 0;
     for (const w of day.workouts || []) {
@@ -210,8 +345,11 @@
     const mindParts = ['deepWork', 'reading', 'learning', 'meditation'].map((k) => (isNum(m[k]) ? m[k] : 0));
     return {
       meals: meals.length,
-      protein: Math.round(sum(meals.map((x) => (isNum(x.protein) ? x.protein : 0)))),
-      kcal: Math.round(sum(meals.map((x) => (isNum(x.kcal) ? x.kcal : 0)))),
+      protein: Math.round(sum(mealsN.map((x) => x.p))),
+      kcal: Math.round(sum(mealsN.map((x) => x.k))),
+      carbs: mealsN.some((x) => x.detailed) ? Math.round(sum(mealsN.map((x) => x.g))) : null,
+      fat: mealsN.some((x) => x.detailed) ? Math.round(sum(mealsN.map((x) => x.l))) : null,
+      fiber: mealsN.some((x) => x.detailed) ? Math.round(sum(mealsN.map((x) => x.f))) : null,
       mealQuality: q.length ? Math.round(avg(q) * 10) / 10 : null,
       waterL: Math.round(((day.waterMl || 0) / 1000) * 100) / 100,
       sleepH: sleepHours(day.sleep),
@@ -1009,7 +1147,7 @@
     const cols = [
       ['date', (k) => k], ['score', (k, t, s) => s.total],
       ['sommeil_h', (k, t) => t.sleepH], ['qualite_sommeil', (k, t) => t.sleepQ],
-      ['eau_l', (k, t) => t.waterL], ['repas', (k, t) => t.meals], ['proteines_g', (k, t) => t.protein], ['kcal', (k, t) => t.kcal || null],
+      ['eau_l', (k, t) => t.waterL], ['repas', (k, t) => t.meals], ['proteines_g', (k, t) => t.protein], ['kcal', (k, t) => t.kcal || null], ['glucides_g', (k, t) => t.carbs], ['lipides_g', (k, t) => t.fat], ['fibres_g', (k, t) => t.fiber],
       ['qualite_repas', (k, t) => t.mealQuality], ['seances', (k, t) => t.workouts], ['muscu', (k, t) => t.muscu], ['cardio', (k, t) => t.cardio],
       ['cardio_min', (k, t) => t.cardioMin], ['volume_kg', (k, t) => t.tonnage], ['pas', (k, t) => t.steps], ['hygiene_pct', (k, t) => t.hygienePct],
       ['deep_work_min', (k, t, s, d) => d.mind.deepWork], ['apprentissage_min', (k, t, s, d) => d.mind.learning],
@@ -1035,6 +1173,8 @@
   }
 
   return {
+    FOODS, fold, allFoods, findFood, searchFoods, makeItem, itemGrams, itemNutrients, mealNutrients, itemTags, itemsLabel,
+    recentFoods, recentMeals, foodFromOFF,
     sleepDebt, buildCSV,
     enableCache, invalidate,
     reminderList, buildICS, icsFold,

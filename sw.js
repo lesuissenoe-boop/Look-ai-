@@ -1,12 +1,13 @@
 /* Look AI — service worker : met l'app en cache pour fonctionner hors connexion.
  * Incrémente VERSION à chaque mise à jour des fichiers. */
-const VERSION = 'lookai-v12';
+const VERSION = 'lookai-v13';
 const ASSETS = [
   './',
   'index.html',
   'manifest.webmanifest',
   'css/app.css',
   'js/defaults.js',
+  'js/foods.js',
   'js/logic.js',
   'js/demo.js',
   'js/ui.js',

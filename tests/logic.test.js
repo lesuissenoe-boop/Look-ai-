@@ -412,8 +412,73 @@ test('export CSV : en-têtes, décimales et échappement', () => {
   const lines = csv.replace('﻿', '').split('\r\n');
   assert.equal(lines.length, 3); // en-tête + 1 jour + fin
   const head = lines[0].split(';');
-  assert.equal(head.length, 27);
+  assert.equal(head.length, 30);
   assert.ok(lines[1].startsWith('2026-11-23;100;8,5;10;3;4;160'));
   assert.ok(lines[1].includes(';72,5;'));
   assert.ok(lines[1].endsWith('"Bonne journée ; ""top""\nlignes"'));
+});
+
+test('aliments : recherche tolérante aux accents, début de mot d’abord', () => {
+  const st = freshState();
+  assert.deepEqual(L.searchFoods(st, 'oeuf').map((f) => f.id), ['oeuf', 'blanc-oeuf']); // pas « bœuf »
+  assert.equal(L.searchFoods(st, 'PATES comp')[0].id, 'pates-completes');
+  assert.equal(L.searchFoods(st, 'mcdo')[0].id, 'burger'); // mot-clé
+  assert.deepEqual(L.searchFoods(st, ''), []);
+  st.customFoods = [{ id: 'perso-1', n: 'Skyr vanille Marque', k: 80, p: 9, g: 9, l: 0.2 }];
+  assert.equal(L.searchFoods(st, 'skyr')[0].id, 'perso-1'); // aliment perso en premier
+  // toutes les entrées de la base sont complètes et cohérentes
+  L.FOODS.forEach((f) => {
+    if (f.t === 'alcool') return; // l'alcool (7 kcal/g) n'est pas un macronutriment
+    assert.ok(f.id && f.n && [f.k, f.p, f.g, f.l].every((v) => typeof v === 'number' && v >= 0), f.id);
+    const kcal = f.p * 4 + f.g * 4 + f.l * 9 + (f.f || 0) * 2; // les fibres apportent ≈ 2 kcal/g
+    assert.ok(Math.abs(kcal - f.k) <= Math.max(25, f.k * 0.2), f.id + ' : ' + f.k + ' kcal vs ' + Math.round(kcal) + ' calculées');
+  });
+  assert.equal(new Set(L.FOODS.map((f) => f.id)).size, L.FOODS.length, 'identifiants uniques');
+});
+
+test('aliments : portions, grammes et totaux d’un repas', () => {
+  const st = freshState();
+  const oeufs = L.makeItem(L.findFood(st, 'oeuf'), 3);
+  assert.equal(oeufs.unit, 'u');
+  assert.equal(L.itemGrams(oeufs), 150);
+  assert.deepEqual(L.itemNutrients(oeufs), { grams: 150, k: 215, p: 18.9, g: 1, l: 14.3, f: 0 });
+  const rizDefaut = L.makeItem(L.findFood(st, 'riz-blanc'));
+  assert.deepEqual([rizDefaut.unit, rizDefaut.qty], ['g', 200]); // « portion » générique → grammes
+  const riz = L.makeItem(L.findFood(st, 'riz-blanc'), 200, 'g');
+  assert.equal(riz.unit, 'g');
+  assert.equal(L.itemNutrients(riz).k, 260);
+  const m = L.mealNutrients({ items: [oeufs, riz] });
+  assert.equal(m.k, 475);
+  assert.equal(m.p, 24.3);
+  assert.equal(m.detailed, true);
+  assert.deepEqual(L.itemTags([oeufs, riz]).sort(), ['feculents', 'proteines']);
+  assert.equal(L.itemsLabel([oeufs, riz]), '3 × Œuf entier, Riz blanc 200 g');
+  // repas sans aliments : apports saisis à la main
+  assert.deepEqual(L.mealNutrients({ protein: 30, kcal: 500 }), { k: 500, p: 30, g: 0, l: 0, f: 0, detailed: false });
+  // totaux du jour : glucides/lipides uniquement si au moins un repas est détaillé
+  st.days[MONDAY] = Object.assign(L.emptyDay(), { meals: [{ id: 'a', quality: 4, items: [oeufs, riz] }, { id: 'b', quality: 3, protein: 20, kcal: 300 }] });
+  const t = L.dayTotals(st, MONDAY);
+  assert.equal(t.kcal, 775);
+  assert.equal(t.protein, 44);
+  assert.equal(t.carbs, 57); // 1 (œufs) + 56 (riz)
+  st.days[SUNDAY] = Object.assign(L.emptyDay(), { meals: [{ id: 'c', quality: 3, protein: 20, kcal: 300 }] });
+  assert.equal(L.dayTotals(st, SUNDAY).carbs, null);
+  // la valeur stockée ne bouge pas si la base change
+  const copy = L.clone(oeufs);
+  copy.per.k = 999;
+  assert.equal(L.itemNutrients(oeufs).k, 215);
+});
+
+test('aliments : récents, repas récents et produits Open Food Facts', () => {
+  const st = freshState();
+  const items = [L.makeItem(L.findFood(st, 'skyr'), 1), L.makeItem(L.findFood(st, 'banane'), 1)];
+  st.days['2026-11-27'] = Object.assign(L.emptyDay(), { meals: [{ id: 'x', type: 'Collation', items }] });
+  st.days['2026-11-28'] = Object.assign(L.emptyDay(), { meals: [{ id: 'y', type: 'Collation', items: L.clone(items) }] });
+  assert.deepEqual(L.recentFoods(st).map((i) => i.id).sort(), ['banane', 'skyr']);
+  assert.equal(L.recentMeals(st).length, 1); // repas identiques regroupés
+  const off = L.foodFromOFF({ code: '123', product_name: 'Skyr nature', brands: 'Marque A, Autre', serving_quantity: '150',
+    nutriments: { 'energy-kcal_100g': 62, proteins_100g: 10.5, carbohydrates_100g: 4, fat_100g: 0.2, fiber_100g: 0 } });
+  assert.deepEqual(off, { id: 'off-123', n: 'Skyr nature (Marque A)', k: 62, p: 10.5, g: 4, l: 0.2, f: 0, u: ['portion', 150], t: 'proteines', a: '', off: true });
+  assert.equal(L.foodFromOFF({ product_name: 'Sans valeurs', nutriments: {} }), null);
+  assert.equal(L.foodFromOFF({ product_name: 'Énergie en kJ', nutriments: { energy_100g: 418.4, proteins_100g: 1 } }).k, 100);
 });
